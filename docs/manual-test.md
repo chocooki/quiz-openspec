@@ -50,7 +50,7 @@
 
 | change | 驗證日期 | 驗證人 | 清單（見操作手冊） | 結果 | 截圖資料夾 |
 | --- | --- | --- | --- | --- | --- |
-| 001-session-and-join | | | UI-001-01～ | ☐ | `docs/manual-test/001/` |
+| 001-session-and-join | 2026-11-17 | chocooki | UI-001-01～20 | ☑ 通過 | `docs/manual-test/001/` |
 | 002-guided-notes-import | | | UI-002-01～ | ☐ | `docs/manual-test/002/` |
 | 003-live-quiz | | | UI-003-01～ | ☐ | `docs/manual-test/003/` |
 | 004-results-export | | | UI-004-01～ | ☐ | `docs/manual-test/004/` |

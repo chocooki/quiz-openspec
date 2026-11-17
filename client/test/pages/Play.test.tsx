@@ -1,0 +1,86 @@
+import { act, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import * as api from '../../src/api';
+import { Play } from '../../src/pages/Play';
+import * as socket from '../../src/socket';
+import * as storage from '../../src/storage';
+import { apiError, LocationProbe, makeTeamView, renderRoutes } from '../helpers';
+
+vi.mock('../../src/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/api')>();
+  return { ...actual, getPlayState: vi.fn() };
+});
+vi.mock('../../src/socket', () => ({ connectTeacher: vi.fn(), connectMember: vi.fn() }));
+vi.mock('../../src/storage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/storage')>();
+  return { ...actual, clearMember: vi.fn(actual.clearMember) };
+});
+
+function renderPlay() {
+  return render(
+    renderRoutes('/play', {
+      '/play': <Play />,
+      '/join': <LocationProbe label="join" />,
+    }),
+  );
+}
+
+describe('Play 頁', () => {
+  it('UT-UI-PLAY-01 無 token：導向 /join', async () => {
+    renderPlay();
+    expect((await screen.findByTestId('location')).textContent).toBe('join:/join');
+    expect(api.getPlayState).not.toHaveBeenCalled();
+  });
+
+  it('UT-UI-PLAY-02 GET /state 回 401：clearMember 並導向 /join?room=<roomCode>', async () => {
+    storage.saveMember({ token: 'tok_old', roomCode: 'K7Q2MX', memberId: 'mem_1' });
+    vi.mocked(api.getPlayState).mockRejectedValue(apiError(401, 'UNAUTHORIZED'));
+    renderPlay();
+    expect((await screen.findByTestId('location')).textContent).toBe('join:/join?room=K7Q2MX');
+    expect(storage.clearMember).toHaveBeenCalled();
+    expect(storage.loadMember()).toBeNull();
+  });
+
+  it('UT-UI-PLAY-02 GET /state 回 200：顯示 TeamHeader 與「老師尚未匯入題目」並連 Socket', async () => {
+    storage.saveMember({ token: 'tok_m', roomCode: 'K7Q2MX', memberId: 'mem_1' });
+    vi.mocked(api.getPlayState).mockResolvedValue({ ...makeTeamView(), me: { id: 'mem_1', nickname: '小明' } });
+    vi.mocked(socket.connectMember).mockReturnValue(vi.fn());
+    renderPlay();
+    expect((await screen.findByTestId('team-name')).textContent).toBe('第 1 組');
+    expect(screen.getByTestId('my-nickname').textContent).toBe('小明');
+    expect(screen.getByTestId('team-members').textContent).toBe('小明');
+    expect(screen.getByTestId('phase-badge').textContent).toBe('準備中');
+    expect(screen.getByText('老師尚未匯入題目')).toBeTruthy();
+    expect(screen.getByText('題目匯入後會自動出現，不用重新整理')).toBeTruthy();
+    expect(socket.connectMember).toHaveBeenCalledWith('tok_m', expect.any(Function), expect.any(Function));
+
+    // team:state 取代 view，me 保留
+    const onState = vi.mocked(socket.connectMember).mock.calls[0][1];
+    const next = makeTeamView();
+    next.team.members.push({ id: 'mem_2', nickname: '小華', online: true });
+    next.session.phase = 'READY';
+    act(() => onState(next));
+    expect(screen.getByTestId('team-members').textContent).toBe('小明小華');
+    expect(screen.getByTestId('phase-badge').textContent).toBe('等待開始');
+    expect(screen.getByTestId('my-nickname').textContent).toBe('小明');
+  });
+
+  it('UT-UI-PLAY-02 Socket 回 UNAUTHORIZED：clearMember 並導向 /join?room=<roomCode>', async () => {
+    storage.saveMember({ token: 'tok_m', roomCode: 'K7Q2MX', memberId: 'mem_1' });
+    vi.mocked(api.getPlayState).mockResolvedValue({ ...makeTeamView(), me: { id: 'mem_1', nickname: '小明' } });
+    vi.mocked(socket.connectMember).mockReturnValue(vi.fn());
+    renderPlay();
+    await screen.findByTestId('team-name');
+    const onUnauthorized = vi.mocked(socket.connectMember).mock.calls[0][2];
+    act(() => onUnauthorized());
+    expect((await screen.findByTestId('location')).textContent).toBe('join:/join?room=K7Q2MX');
+    expect(storage.loadMember()).toBeNull();
+  });
+
+  it('UT-UI-PLAY-02 其他錯誤顯示 error-banner', async () => {
+    storage.saveMember({ token: 'tok_m', roomCode: 'K7Q2MX', memberId: 'mem_1' });
+    vi.mocked(api.getPlayState).mockRejectedValue(apiError(0, 'NETWORK'));
+    renderPlay();
+    expect((await screen.findByTestId('error-banner')).textContent).toBe('發生未預期錯誤，請重新整理');
+  });
+});
