@@ -1,0 +1,56 @@
+# 手動驗收紀錄（manual-test.md）
+
+依據：`docs/TEST_SPEC.md` §8.2。每項附截圖，截圖放在 `docs/manual-test/`，檔名以項目 ID 開頭（例如 `MA-03-before.png`）。
+
+| 項目 | 內容 |
+| --- | --- |
+| 驗收日期 | 〈YYYY-MM-DD〉 |
+| commit | 〈git log -1 --format=%h 的結果〉 |
+| 驗收人 | 〈A 的名字〉、〈B 的名字〉 |
+| 環境 | 〈Windows 11／macOS 版本〉、Node 〈版本〉、Edge 〈版本〉 |
+
+## 結果總表
+
+| ID | 項目 | 通過標準（TEST_SPEC §8.2） | 結果 | 截圖 | 驗收人 | 備註 |
+| --- | --- | --- | --- | --- | --- | --- |
+| MA-01 | Google 設定 | 依 README 建立服務帳號、啟用 Sheets API、共用試算表後，`SHEETS_MODE=google` 可啟動 | ☐ 通過 ☐ 不通過 | `MA-01.png` | | |
+| MA-02 | 真實匯入 | 範例 A、B 上傳為 Google Sheets 後匯入，題數與題組同 E2E-01、E2E-02 | ☐ 通過 ☐ 不通過 | `MA-02-a.png`、`MA-02-b.png` | | |
+| MA-03 | 真實寫回 | 完成一輪後寫回；作答格為「前綴＋答案」，格式、合併、其他儲存格不變 | ☐ 通過 ☐ 不通過 | `MA-03-before.png`、`MA-03-after.png` | | |
+| MA-04 | 真實還原 | 還原後與匯入前一致 | ☐ 通過 ☐ 不通過 | `MA-04.png` | | |
+| MA-05 | 權限錯誤 | 未共用的試算表 → 顯示「沒有權限存取試算表…」 | ☐ 通過 ☐ 不通過 | `MA-05.png` | | |
+| MA-06 | 多分頁 Demo | 老師＋3 組（含 1 組 2 人）四分割畫面完成一輪，畫面同步 | ☐ 通過 ☐ 不通過 | `MA-06.png` | | |
+| MA-07 | 秘密資訊 | `git log -p` 搜尋 `private_key`、`TEACHER_PASSWORD=` 實值 → 無結果 | ☐ 通過 ☐ 不通過 | `MA-07.png` | | |
+| MA-08 | 文件一致性 | spec、PlantUML 圖（`diagrams/`，抽自 TECH_SPEC 內嵌圖）、README 功能清單、Demo 影片內容彼此一致（下方逐項打勾） | ☐ 通過 ☐ 不通過 | — | | |
+| MA-09 | 範例 ID 說明 | README 列出 `fixture-template-a`、`fixture-template-b`；fake 模式依 README 可匯入；匯入畫面不顯示模式提示 | ☐ 通過 ☐ 不通過 | `MA-09.png` | | |
+
+## MA-08 文件一致性逐項表
+
+| 功能 | openspec/specs 有對應 Requirement | 相關 PlantUML 圖與程式一致 | README 功能清單有列 | Demo 影片有展示（時間點） |
+| --- | --- | --- | --- | --- |
+| FR-01 匯入、辨識題號 | ☐ | —（無對應圖） | ☐ | ☐ 〈mm:ss〉 |
+| FR-02 只以題號表示 | ☐ | —（無對應圖） | ☐ | ☐ |
+| FR-03 開始／結束 | ☐ | ☐ `phase.puml` | ☐ | ☐ |
+| FR-04 老師即時狀態 | ☐ | ☐ `speed.puml` | ☐ | ☐ |
+| FR-05 老師看結果 | ☐ | ☐ `export.puml` | ☐ | ☐ |
+| FR-06 寫回原檔 | ☐ | ☐ `export.puml` | ☐ | ☐ |
+| FR-07 開始後才能作答 | ☐ | ☐ `phase.puml` | ☐ | ☐ |
+| FR-08 以組為單位 | ☐ | ☐ `speed.puml` | ☐ | ☐ |
+| FR-09 學生看結果 | ☐ | ☐ `export.puml` | ☐ | ☐ |
+| FR-10 結束前看不到他組 | ☐ | ☐ `architecture.puml` | ☐ | ☐ |
+| FR-11 最快者得分 | ☐ | ☐ `speed.puml` | ☐ | ☐ |
+| FR-12 階段同步 | ☐ | ☐ `architecture.puml` | ☐ | ☐ |
+| E1 題組 | ☐ | —（無對應圖） | ☐ | ☐ |
+| E2 CSV | ☐ | ☐ `export.puml` | ☐ | ☐ |
+| E3 公平機制 | ☐ | ☐ `fair.puml` | ☐ | ☐ |
+| E4 撤回 | ☐ | —（無對應圖） | ☐ | ☐ |
+| E5 人工判錯 | ☐ | —（無對應圖） | ☐ | ☐ |
+| E7 斷線重連 | ☐ | ☐ `join.puml` | ☐ | ☐ |
+
+## 各 change 的 UI 人工驗證（作業要求「AI 自動驗證外，亦須人工進行驗證」）
+
+| change | 驗證日期 | 驗證人 | 清單（見操作手冊） | 結果 | 截圖資料夾 |
+| --- | --- | --- | --- | --- | --- |
+| 001-session-and-join | | | UI-001-01～ | ☐ | `docs/manual-test/001/` |
+| 002-guided-notes-import | | | UI-002-01～ | ☐ | `docs/manual-test/002/` |
+| 003-live-quiz | | | UI-003-01～ | ☐ | `docs/manual-test/003/` |
+| 004-results-export | | | UI-004-01～ | ☐ | `docs/manual-test/004/` |

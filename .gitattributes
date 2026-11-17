@@ -1,0 +1,8 @@
+# 文字檔一律以 LF 存進 repo，Windows 與 Mac 取出後也一致
+* text=auto eol=lf
+
+# 二進位檔不轉換
+*.png binary
+*.jpg binary
+*.xlsx binary
+*.pdf binary

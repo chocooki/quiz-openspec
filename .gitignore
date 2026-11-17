@@ -1,0 +1,35 @@
+# 依賴與建置
+node_modules/
+dist/
+coverage/
+
+# 秘密資料（絕對不能進 repo）
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*service-account*.json
+
+# 本機資料
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# 測試產物
+e2e/artifacts/
+playwright-report/
+test-results/
+
+# AI 對話匯出（放私人資料夾，不進 repo）
+ai-logs/
+*.claude-export.txt
+
+# AI 工具的個人設定
+.claude/settings.local.json
+
+# 系統檔
+.DS_Store
+Thumbs.db
+*.log

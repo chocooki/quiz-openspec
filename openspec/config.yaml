@@ -1,0 +1,94 @@
+schema: spec-driven
+
+context: |
+  Language: zh-TW
+  All artifacts must be written in zh-TW (Traditional Chinese).
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  ## 專案
+  NCU SE6005 2026 軟體工程期末專題「Vibe Coding 課堂搶答系統」（Guided Notes 線上搶答），OpenSpec 組。
+  老師匯入 Google Sheets 學習單 → 開放搶答 → 各組線上送出 → 伺服器判定得主 → 結束後寫回原學習單。
+  只在本機（localhost）執行，以多個瀏覽器分頁模擬多組。
+
+  ## 需求來源（唯一依據，依優先順序）
+  1. docs/TECH_SPEC.md：介面契約。型別、函式簽名、API 路徑、事件名稱、錯誤碼、data-testid 不得改名。
+     §14.1 是子功能拆分，每個 change 只做該列範圍；§0 是實作規則。
+  2. docs/PRD.md：功能需求 FR-01～FR-12、額外功能 E1～E5、E7、業務規則 §8、範本格式 §9。
+  3. docs/TEST_SPEC.md：測試案例 ID 與期望、測試替身、覆蓋率門檻、驗收條件。
+  4. docs/ui/UI_SPEC.md 與 docs/ui/*.png：畫面版面與樣式。只決定「長相」，不得新增或刪減功能。
+  文件之間有衝突時：不要自行決定，列在 design.md 的 Open Questions，並在回覆中提醒使用者。
+
+  ## 子功能與 change 對照（change 名稱固定，不得自行改名）
+  - 001-session-and-join：TECH_SPEC §14.1 第 1 列
+  - 002-guided-notes-import：TECH_SPEC §14.1 第 2 列
+  - 003-live-quiz：TECH_SPEC §14.1 第 3 列
+  - 004-results-export：TECH_SPEC §14.1 第 4 列
+  後一個建立在前一個之上；不要提前實作後面 change 的範圍。
+
+  ## 技術棧（TECH_SPEC §3）
+  TypeScript strict、npm workspaces（shared、server、client、e2e）。
+  前端 React 18 + Vite 5 + React Router 6；樣式使用一般 CSS 與 CSS 變數，不使用 UI 框架或 Tailwind。
+  後端 Node.js ≥ 22.13、Express 4、Socket.IO 4、node:sqlite（DatabaseSync）、googleapis、zod。
+  測試 Vitest 2（coverage-v8）、@testing-library/react、supertest、socket.io-client、Playwright（channel: 'msedge'）。
+  禁止加入需要原生 .node 模組的套件（例如 better-sqlite3）。
+
+  ## 開發環境
+  組員可能使用 Windows、macOS 或 Linux，所有 npm scripts 必須在 Windows PowerShell、macOS 與 Linux 都能執行：
+  不得使用 `VAR=value 指令` 設定環境變數（改用 cross-env 或 playwright.config 的 webServer.env），
+  不得使用 rm -rf、cp 等 Unix 專用指令（改用 Node 腳本或跨平台套件）。
+
+  ## Capability 命名（specs/ 下的資料夾名稱，跨 change 沿用）
+  - teacher-auth：老師登入、登出、token
+  - session-management：建立活動、設定、單一活動、房間碼
+  - team-membership：加入、暱稱規則、組別人數、重複加入、重連身分
+  - realtime-sync：Socket 連線驗證、推播範圍、資訊隔離（FR-10）、上線狀態
+  - guided-notes-import：解析、題組、作答格定位、匯入摘要、fake／google gateway
+  - quiz-phase-control：開始、結束、重新開始、階段鎖定（FR-03、FR-07）
+  - team-drafts：組內共編草稿
+  - answer-submission：送出、順位、純速度判定、唯一得主（FR-08、FR-11、E1 送出）
+  - fair-judging：公平視窗與低分優先（E3）
+  - withdrawal：撤回（E4）
+  - session-recovery：伺服器重啟恢復、斷線重連狀態（E7 可靠性）
+  - results-and-scoring：結果、分數、人工判錯（FR-05、FR-09、E5）
+  - sheet-writeback：寫回與還原（FR-06）
+  - csv-export：CSV 匯出（E2）
+
+rules:
+  proposal:
+    - 「What Changes」逐項對應 TECH_SPEC §14.1 該列的後端範圍 [BE] 與前端範圍 [FE]，不多也不少。
+    - 「Impact」列出這次會新增或修改的資料夾與檔案。
+    - 明確寫出 Non-goals：哪些屬於後面的 change，這次不做。
+  specs:
+    - Requirement 以 PRD 的 FR／E 編號與 TECH_SPEC 章節為依據，標題後面註明來源，例如「（PRD
+      FR-08、TECH_SPEC §7.9）」。
+    - '每個 Requirement 至少一個 Scenario；Scenario 的 WHEN／THEN 要能直接對應 TEST_SPEC 的案例，並在
+      Scenario 標題註明測試 ID，例如「#### Scenario: 同組同時送出只存一筆（UT-SVC-SUB-04）」。'
+    - 錯誤情境寫出錯誤碼（TECH_SPEC §11）與 HTTP 狀態。
+    - UI 行為寫成可觀察的結果（畫面文字、按鈕是否可按、data-testid），不要描述樣式細節。
+  design:
+    - 直接引用 TECH_SPEC 的型別、函式簽名、API、事件與 data-testid，不得改名；需要偏離契約時列在 Open
+      Questions，不要自行決定。
+    - 有一節「UI」：說明本 change 的畫面對應 docs/ui/UI_SPEC.md 的哪些畫面與狀態。
+    - 有一節「測試策略」：列出本 change 必須通過的 TEST_SPEC 測試 ID 與檔案位置（TEST_SPEC §2.1）。
+    - 有一節「跨平台」：說明 npm scripts 與環境變數如何在 Windows、macOS 與 Linux 都能執行。
+  tasks:
+    - 每個 task 結尾用括號註明它要讓哪些測試 ID 通過，例如「（UT-VAL-01～13）」。
+    - 依序分組：專案設定與共用 → 後端 → 前端 → 測試 → 文件。
+    - 最後一組必須包含：執行 npm test、npm run lint 並全部通過；執行本 change 列出的 E2E；更新 README.md
+      的「功能清單」與「如何執行」。
+    - TECH_SPEC §14.1 該列「必須通過的測試」每個 ID 都要出現在至少一個 task 中。
+
+operations:
+  apply:
+    guidance:
+      - 嚴格依 tasks.md 順序實作，每完成一個 task 立即把 - [ ] 改成 - [x]。
+      - 實作與測試都依 TECH_SPEC 契約；測試名稱必須包含 TEST_SPEC 的案例 ID（TEST_SPEC §0 第 4 點）。
+      - 測試失敗時修正產品程式，不得放寬斷言、刪除測試或加 skip；若確定是規格本身有問題，停下來告訴使用者。
+      - 不得修改 docs/PRD.md、docs/TECH_SPEC.md、docs/TEST_SPEC.md、docs/ui/ 的任何檔案。
+      - 不得執行 git commit、git push 或任何改變 Git 歷史的指令；Git 由使用者操作。
+      - 完成時回報：完成的 task 數、npm test 與 npm run lint 的實際結果、尚未通過的測試與原因。
+  archive:
+    guidance:
+      - 封存前確認 tasks.md 全部完成；若有未完成項目，列出並詢問使用者。
+      - 選擇先 sync 再封存，讓 openspec/specs/ 主規格保持最新。
+skillsScope: project
