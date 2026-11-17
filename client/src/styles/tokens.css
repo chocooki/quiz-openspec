@@ -1,0 +1,32 @@
+/* UI_SPEC §2.1 顏色、§2.2 字型 */
+:root {
+  --color-bg: #F6F5F1;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #FAFAF7;
+  --color-chip: #F0EFEA;
+  --color-border: #E3E1DA;
+  --color-border-strong: #C9C6BC;
+  --color-divider: #ECEBE6;
+  --color-text: #1A1D21;
+  --color-text-muted: #5B6068;
+  --color-text-subtle: #73787F;
+  --color-text-disabled: #8A8F96;
+  --color-primary: #0E6E66;
+  --color-primary-strong: #0A524C;
+  --color-primary-soft: #E3F1EF;
+  --color-online: #0E9F6E;
+  --color-winner: #9A5B00;
+  --color-winner-soft: #FFF6E5;
+  --color-pending-bg: #FFF1D6;
+  --color-pending-text: #7A4300;
+  --color-ready-bg: #E6EEFF;
+  --color-ready-text: #1D4ED8;
+  --color-danger: #B42318;
+  --color-danger-soft: #FDE8E6;
+  --color-danger-text: #8F1D13;
+  --color-inverse: #1A1D21;
+  --color-disabled-bg: #ECEBE6;
+
+  --font-sans: 'Noto Sans TC', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Noto Sans TC', monospace;
+}

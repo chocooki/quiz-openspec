@@ -2,6 +2,8 @@
 node_modules/
 dist/
 coverage/
+*.tsbuildinfo
+.vite/
 
 # 秘密資料（絕對不能進 repo）
 .env

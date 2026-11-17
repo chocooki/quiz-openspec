@@ -1,0 +1,82 @@
+import type { FairnessMode, PublicSessionInfo, TeacherView, TeamView } from '@quiz/shared';
+
+// design D8：REST 呼叫（TECH_SPEC §8）。非 2xx 丟 ApiError；請求未到達伺服器時 code = 'NETWORK'（design D12）
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export interface SettingsInput { teamCount?: number; fairnessMode?: FairnessMode; windowSec?: number }
+export type PlayState = TeamView & { me: { id: string; nickname: string } };
+
+async function request<T>(method: string, path: string, opts: { body?: unknown; token?: string } = {}): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK', '無法連線到伺服器');
+  }
+  if (!res.ok) {
+    let code = 'INTERNAL';
+    let message = res.statusText;
+    try {
+      const data = (await res.json()) as { error?: { code?: string; message?: string } };
+      code = data.error?.code ?? code;
+      message = data.error?.message ?? message;
+    } catch {
+      /* 本文不是 JSON */
+    }
+    throw new ApiError(res.status, code, message);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+const enc = encodeURIComponent;
+
+// ---------- 老師 ----------
+export function login(password: string): Promise<{ token: string }> {
+  return request('POST', '/api/teacher/login', { body: { password } });
+}
+export function getCurrentSession(token: string): Promise<TeacherView> {
+  return request('GET', '/api/teacher/sessions/current', { token });
+}
+export function getSession(token: string, sessionId: string): Promise<TeacherView> {
+  return request('GET', `/api/teacher/sessions/${enc(sessionId)}`, { token });
+}
+export function createSession(token: string, input: SettingsInput): Promise<TeacherView> {
+  return request('POST', '/api/teacher/sessions', { token, body: input });
+}
+export function updateSettings(token: string, sessionId: string, input: SettingsInput): Promise<TeacherView> {
+  return request('PATCH', `/api/teacher/sessions/${enc(sessionId)}/settings`, { token, body: input });
+}
+
+// ---------- 公開 ----------
+export function getPublicInfo(roomCode: string): Promise<PublicSessionInfo> {
+  return request('GET', `/api/public/sessions/${enc(roomCode.trim())}`);
+}
+export function joinSession(
+  roomCode: string,
+  input: { teamId: string; nickname: string },
+): Promise<{ token: string; memberId: string; teamId: string; sessionId: string }> {
+  return request('POST', `/api/public/sessions/${enc(roomCode.trim())}/join`, { body: input });
+}
+
+// ---------- 學生 ----------
+export function getPlayState(token: string): Promise<PlayState> {
+  return request('GET', '/api/play/state', { token });
+}
