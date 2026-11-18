@@ -44,7 +44,7 @@
 - **THEN** 回 `INVALID_PHASE`（HTTP 409）
 
 ### Requirement: 查詢目前活動（PRD §5.1 步驟 2、TECH_SPEC §7.9、§8.1、§12.1）
-系統 SHALL 提供 `GET /api/teacher/sessions/current`（回傳最新建立的活動的 `TeacherView`；沒有活動時回 404 `SESSION_NOT_FOUND`）與 `GET /api/teacher/sessions/:id`。本 change 的 `TeacherView` 中 `questions`、`cells` 為空陣列、`importSummary` 為 null、各組 `score` 為 0。
+系統 SHALL 提供 `GET /api/teacher/sessions/current`（回傳最新建立的活動的 `TeacherView`；沒有活動時回 404 `SESSION_NOT_FOUND`）與 `GET /api/teacher/sessions/:id`。`TeacherView.questions` 為已匯入題目的題目資訊（依題號升冪，`state` 為 `'open'`、`windowEndsAt` 與 `winnerTeamId` 為 null），`importSummary` 為最近一次匯入的摘要（尚未匯入時為 null）；`cells` 為空陣列、各組 `score` 為 0。
 
 #### Scenario: 沒有活動時回 404（無對應測試 ID）
 - **WHEN** 尚未建立任何活動時呼叫 `GET /api/teacher/sessions/current`
@@ -53,6 +53,10 @@
 #### Scenario: 有活動時回傳最新建立的活動（無對應測試 ID）
 - **WHEN** 已建立活動後呼叫 `GET /api/teacher/sessions/current`
 - **THEN** 回 200，內容為最新建立的活動的 `TeacherView`
+
+#### Scenario: 匯入後的老師視圖包含題目與摘要（無對應測試 ID；於 UT-SVC-IMPORT-01 測試中加做斷言）
+- **WHEN** 匯入 `fixture-template-a` 後取得老師視圖
+- **THEN** `questions` 依序為第 1～4 題（第 1、2 題 `isGroup` 為 true、子題標籤 `['（1）','（2）']`），`importSummary` 為題數 4、題組 2、單題 2、題組子題 4
 
 ### Requirement: 活動資料持久化與交易（TECH_SPEC §5、§13）
 活動、組別與成員資料 SHALL 存在資料庫中，讀回時欄位值與寫入時相同；需要多個步驟的寫入 MUST 在同一個交易中完成，任一步驟失敗時全部回復。

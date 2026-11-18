@@ -45,9 +45,9 @@
 - [x] 5.3 執行 `npm test` 並全部通過，確認本 change 全部測試 ID 皆執行且無 skip／only（UT-A1-01～07、UT-PARSE-01～22、UT-GW-01、UT-GW-03、UT-GW-04、UT-SVC-IMPORT-01～06、UT-PROJ-01、UT-UI-IMPORT-01～04），且 001 的全部測試仍通過
 - [x] 5.4 執行 `npm run lint` 無錯誤；執行 `npm run test:coverage` 並記錄結果（`parser.ts` 95%／90% 與其他門檻；未達時如實回報，不放寬門檻）（無測試 ID）
 - [x] 5.5 執行本 change 的 E2E：`npm run test:e2e -- -g "E2E-01"`、`npm run test:e2e -- -g "E2E-02"`、`npm run test:e2e`（含 E2E-03、E2E-18 回歸），全部通過；更新 `docs/test-report.md` 的實際結果（E2E-01、E2E-02）
-- [ ] 5.6 人工驗收（MA-09）：fake 模式下依 README 在匯入框輸入 `fixture-template-a`、`fixture-template-b` 皆可匯入，匯入畫面沒有任何模式提示；截圖 `MA-09.png` 並記錄於 `docs/manual-test.md`（MA-09）
-- [ ] 5.7 人工驗收（MA-01）：依 README 建立服務帳號、啟用 Sheets API、共用試算表，設定 `SHEETS_MODE=google` 後伺服器可啟動；截圖並記錄於 `docs/manual-test.md`（需使用者以自己的 Google 帳號操作）（MA-01）
-- [ ] 5.8 人工驗收（MA-02）：把 `template-a.xlsx`、`template-b.xlsx` 上傳為 Google Sheets 並共用給服務帳號，以網址匯入，題數與題組數同 E2E-01（4 題、2 題組）、E2E-02（6 題、0 題組）；截圖並記錄於 `docs/manual-test.md`（需使用者操作）（MA-02）
+- [x] 5.6 人工驗收（MA-09）：fake 模式下依 README 在匯入框輸入 `fixture-template-a`、`fixture-template-b` 皆可匯入，匯入畫面沒有任何模式提示；截圖 `MA-09.png` 並記錄於 `docs/manual-test.md`（MA-09）
+- [x] 5.7 人工驗收（MA-01）：依 README 建立服務帳號、啟用 Sheets API、共用試算表，設定 `SHEETS_MODE=google` 後伺服器可啟動；截圖並記錄於 `docs/manual-test.md`（需使用者以自己的 Google 帳號操作）（MA-01）
+- [x] 5.8 人工驗收（MA-02）：把 `template-a.xlsx`、`template-b.xlsx` 上傳為 Google Sheets 並共用給服務帳號，以網址匯入，題數與題組數同 E2E-01（4 題、2 題組）、E2E-02（6 題、0 題組）；截圖並記錄於 `docs/manual-test.md`（需使用者操作）（MA-02）
 
 ## Workflow follow-up
 
