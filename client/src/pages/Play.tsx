@@ -1,11 +1,11 @@
 import { Navigate } from 'react-router-dom';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { DocumentIcon } from '../components/icons';
+import { ClockIcon, DocumentIcon } from '../components/icons';
 import { TeamHeader } from '../components/TeamHeader';
 import { usePlay } from '../hooks/usePlay';
 import { loadMember } from '../storage';
 
-// UI_SPEC §5.1、§5.2（設計稿 E5 C）。001 沒有題目，/play 一律顯示「老師尚未匯入題目」。
+// UI_SPEC §5.1、§5.2（設計稿 E5 C、S2 上方提示卡）。有題目時顯示「等待老師開始／共 n 題」，否則「老師尚未匯入題目」。
 function PlayContent() {
   const { view, me, error } = usePlay();
 
@@ -24,11 +24,22 @@ function PlayContent() {
       <TeamHeader view={view} me={me} />
       <main className="student-main">
         {error && <ErrorBanner message={error.message} />}
-        <section className="card waiting-card">
-          <DocumentIcon />
-          <h2>老師尚未匯入題目</h2>
-          <p>題目匯入後會自動出現，不用重新整理</p>
-        </section>
+        {view.questions.length > 0 ? (
+          // S2 上方深色提示卡；下方停用的作答卡屬於 003 的 AnswerCard（design Open Question 8）
+          <section className="wait-start-card">
+            <ClockIcon />
+            <div>
+              <h2>等待老師開始</h2>
+              <p>共 {view.questions.length} 題，開始後才能作答</p>
+            </div>
+          </section>
+        ) : (
+          <section className="card waiting-card">
+            <DocumentIcon />
+            <h2>老師尚未匯入題目</h2>
+            <p>題目匯入後會自動出現，不用重新整理</p>
+          </section>
+        )}
       </main>
     </div>
   );

@@ -1,13 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 // E2E 共用操作（TEST_SPEC §7：選取元素只用 data-testid；每位使用者獨立 browser.newContext()）
-// design Open Question 1：001 不呼叫 fake-sheets reset（devRoutes 屬於 002，屆時加入共用 beforeEach）
 
 export const TEACHER_PASSWORD = 'e2e-pass';
 const ARTIFACTS_DIR = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'artifacts');
+
+/** TEST_SPEC §7：每個 spec 開始前重設範例試算表（fake 模式，回 204） */
+export async function resetFakeSheets(request: APIRequestContext): Promise<void> {
+  const res = await request.post('/api/dev/fake-sheets/fixture-template-a/reset');
+  expect(res.status()).toBe(204);
+}
 
 /** 老師登入並進入 /teacher */
 export async function loginTeacher(page: Page): Promise<void> {

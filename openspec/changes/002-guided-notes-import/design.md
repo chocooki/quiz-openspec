@@ -273,3 +273,8 @@ fixtures/sheets/template-b.expected.json   <-- hand-written (never produced by o
    - 保留理由：UI_SPEC §5.2「等待開始」畫面與設計稿 S2 上方的深色提示卡；人工驗收 UI-002-05 要求匯入後學生頁顯示「等待老師開始，共 n 題」。另外 001 的 `/play` 固定顯示「老師尚未匯入題目」，匯入後若不調整會顯示錯誤的訊息。
    - 範圍：只做提示卡（時鐘圖示＋「等待老師開始」＋「共 n 題，開始後才能作答」）；S2 下方的作答卡（停用的輸入框與送出按鈕）屬於 003 的 AnswerCard，本次不做。
 9. **E2E-01 使用 `ensureSession`**：系統同一時間只有一個活動，E2E-03 等先執行的 spec 可能已建立活動，因此已有活動就沿用、沒有才建立；驗證的重點（匯入摘要與題號清單）不變。
+10. **`import-warning-{i}` 的編號起點（已決定，使用者已確認）**
+    - 出處：TECH_SPEC §10.4、UI_SPEC §4.3 只寫 `import-warning-{i}`「依序列出」，未規定 `{i}` 從 0 或 1 開始；TEST_SPEC 沒有任何案例依賴此編號。
+    - 決定：從 **0** 開始，即 `ImportSummary.warnings` 的陣列索引（第一個警告為 `import-warning-0`）。
+    - 理由：沿用 JavaScript 陣列索引慣例；`{i}` 與其他以 `{index}`（組序）、`{qNumber}`（題號）命名的 testid 不同，並非業務上的編號；沒有測試依賴。
+    - 後續：於 `docs/test-report.md`「待釐清」記錄（Q-8）。

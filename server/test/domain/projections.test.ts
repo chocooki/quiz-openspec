@@ -1,6 +1,11 @@
-import type { Member, Session, Team } from '@quiz/shared';
+import type { AnswerSlot, Member, Question, Session, Team } from '@quiz/shared';
 import { describe, expect, it } from 'vitest';
-import { projectTeacherView, projectTeamView, type SessionAggregate } from '../../src/domain/projections.js';
+import {
+  projectTeacherView,
+  projectTeamView,
+  questionInfo,
+  type SessionAggregate,
+} from '../../src/domain/projections.js';
 
 const NOW = 1_700_000_000_500;
 
@@ -78,5 +83,60 @@ describe('projections', () => {
     expect(() => projectTeamView(makeAgg([]), 'team_X', NOW)).toThrowError(
       expect.objectContaining({ code: 'TEAM_NOT_FOUND' }),
     );
+  });
+});
+
+function question(id: string, number: number, isGroup: boolean, subCount: number): Question {
+  return { id, sessionId: 'ses_1', number, isGroup, subCount, state: 'open', windowEndsAt: null };
+}
+
+function slot(id: string, questionId: string, subNo: number, row: number, prefix: string): AnswerSlot {
+  return {
+    id, questionId, subNo, sheetTitle: '學習單', row, col: 6, a1: `G${row + 1}`, prefix, originalValue: prefix,
+  };
+}
+
+describe('questionInfo', () => {
+  // 題組有前綴（q_1）、題組無前綴（q_2）、單題（q_3）；slots 故意打亂順序
+  const questions = [question('q_3', 3, false, 1), question('q_1', 1, true, 2), question('q_2', 2, true, 2)];
+  const slots = [
+    slot('slot_6', 'q_3', 1, 10, ''),
+    slot('slot_2', 'q_1', 2, 5, '（2）'),
+    slot('slot_1', 'q_1', 1, 4, '（1）'),
+    slot('slot_4', 'q_2', 2, 8, ''),
+    slot('slot_3', 'q_2', 1, 7, ''),
+  ];
+
+  it('UT-PROJ-01 subLabels：題組有前綴、題組無前綴、單題', () => {
+    expect(questionInfo(questions[1], slots).subLabels).toEqual(['（1）', '（2）']);
+    expect(questionInfo(questions[2], slots).subLabels).toEqual(['（1）', '（2）']);
+    expect(questionInfo(questions[0], slots).subLabels).toEqual(['']);
+    expect(questionInfo(questions[1], slots)).toEqual({
+      id: 'q_1', number: 1, isGroup: true, subCount: 2, subLabels: ['（1）', '（2）'],
+    });
+  });
+
+  it('UT-PROJ-01 加做：TeamView.questions 只含 QuestionInfo 欄位；TeacherView 依題號並含狀態與 importSummary', () => {
+    const agg: SessionAggregate = {
+      ...makeAgg([]),
+      questions,
+      slots,
+      importSummary: { questionCount: 3, groupCount: 2, singleCount: 1, subQuestionCount: 4, warnings: [] },
+    };
+    const team = projectTeamView(agg, 'team_A', NOW);
+    expect(team.questions.map((q) => q.number)).toEqual([1, 2, 3]);
+    for (const q of team.questions) {
+      expect(Object.keys(q).sort()).toEqual(['id', 'isGroup', 'number', 'subCount', 'subLabels']);
+    }
+    expect(team.questions[0].subLabels).toEqual(['（1）', '（2）']);
+    expect(team.questions[2].subLabels).toEqual(['']);
+
+    const teacher = projectTeacherView(agg, NOW);
+    expect(teacher.questions.map((q) => [q.number, q.state, q.windowEndsAt, q.winnerTeamId])).toEqual([
+      [1, 'open', null, null],
+      [2, 'open', null, null],
+      [3, 'open', null, null],
+    ]);
+    expect(teacher.importSummary).toEqual(agg.importSummary);
   });
 });

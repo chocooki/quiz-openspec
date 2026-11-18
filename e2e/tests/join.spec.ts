@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { ensureSession, joinStudent, loginTeacher, runSuffix, screenshotById } from './helpers.js';
+import { ensureSession, joinStudent, loginTeacher, resetFakeSheets, runSuffix, screenshotById } from './helpers.js';
 
 // E2E-03、E2E-18：beforeAll 完成老師建立活動與 4 位學生加入（第 1 組 2 人、第 2、3 組各 1 人），
 // 兩個案例只做操作與斷言，因此 -g "E2E-03" 或 -g "E2E-18" 單獨執行都能成功（design D3）。
@@ -30,6 +30,10 @@ test.describe('學生加入', () => {
       const { context, page } = await joinStudent(browser, roomCode, team, nickname);
       students.push({ context, page, nickname, team });
     }
+  });
+
+  test.beforeEach(async ({ request }) => {
+    await resetFakeSheets(request);
   });
 
   // Playwright 要求第一個參數使用解構寫法；這裡不需要任何 fixture
