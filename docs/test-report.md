@@ -14,7 +14,7 @@
 - `npm test`：28 個測試檔、213 個測試全部通過（shared 15、server 151〔UT 141＋IT 10〕、client 47）。
 - UT 數量說明：UT-PHASE-01 以 `it.each` 產生 52 個案例；部分 ID 另有補充測試（名稱同樣以 ID 開頭）。
 - `npm run lint`：ESLint 0 錯誤；`tsc --noEmit` shared／server／client／e2e 皆 0 錯誤。
-- E2E：`npm run test:e2e -- -g "E2E-01"`、`-g "E2E-02"`、`-g "E2E-03"`、`-g "E2E-18"` 各自單獨執行皆 1／1 通過；`-g "E2E-01|E2E-02"` 2／2 通過；`npm run test:e2e` 4／4 通過。E2E-01 斷言點擊 `import-submit` 到 `import-summary` 出現 < 2000 ms。截圖 `e2e/artifacts/E2E-01.png`、`E2E-02.png`、`E2E-03.png`、`E2E-18.png`。
+- E2E：`npm run test:e2e -- -g "E2E-01"`、`-g "E2E-02"`、`-g "E2E-03"`、`-g "E2E-18"` 各自單獨執行皆 1／1 通過；`-g "E2E-01|E2E-02"` 2／2 通過；`npm run test:e2e` 4／4 通過。E2E-01 斷言點擊 `import-submit` 到「匯入 API 回 200、`import-summary` 出現且按鈕恢復為「匯入」」< 2000 ms（verify 時改為等待匯入請求的回應，避免畫面已有舊摘要時提前結束量測；修改後重跑 4／4 通過）。截圖 `e2e/artifacts/E2E-01.png`、`E2E-02.png`、`E2E-03.png`、`E2E-18.png`。
 - 002 起所有 E2E spec 以 `beforeEach` 呼叫 `POST /api/dev/fake-sheets/fixture-template-a/reset`（斷言 204）。
 - 全部測試檔中 `skip`／`only`／`fixme`／`todo` 數量為 0。
 

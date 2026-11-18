@@ -4,12 +4,18 @@ import { ensureSession, loginTeacher, resetFakeSheets, screenshotById } from './
 // E2E-01、E2E-02：老師匯入 Guided Notes（fake 模式範例 ID）。
 // 每個案例自行登入並以 ensureSession 取得活動，因此 -g "E2E-01" 或 -g "E2E-02" 單獨執行都能成功。
 
+/**
+ * 輸入 id 並按下匯入；回傳從點擊 import-submit 到「匯入 API 回 200 且 import-summary 可見、按鈕恢復」的毫秒數。
+ * 以匯入請求的回應為準，避免畫面上已有舊摘要時提前結束量測。
+ */
 async function importSheet(page: Page, id: string): Promise<number> {
-  const input = page.getByTestId('import-input');
-  await input.fill(id);
+  await page.getByTestId('import-input').fill(id);
+  const response = page.waitForResponse(
+    (res) => res.request().method() === 'POST' && /\/api\/teacher\/sessions\/[^/]+\/import$/.test(res.url()),
+  );
   const start = Date.now();
   await page.getByTestId('import-submit').click();
-  // 重新匯入時摘要本來就在畫面上，因此以題數改變後的摘要為準
+  expect((await response).status()).toBe(200);
   await expect(page.getByTestId('import-summary')).toBeVisible();
   await expect(page.getByTestId('import-submit')).toHaveText('匯入');
   return Date.now() - start;
@@ -34,14 +40,11 @@ test.describe('匯入 Guided Notes', () => {
     await loginTeacher(page);
     await ensureSession(page);
 
-    await page.getByTestId('import-input').fill('fixture-template-a');
-    const start = Date.now();
-    await page.getByTestId('import-submit').click();
-    await expect(page.getByTestId('import-question-count')).toHaveText('4');
-    await expect(page.getByTestId('import-summary')).toBeVisible();
-    const elapsed = Date.now() - start;
+    const elapsed = await importSheet(page, 'fixture-template-a');
 
+    // PRD §10：fake 模式從按下匯入到摘要出現 < 2 秒
     expect(elapsed).toBeLessThan(2000);
+    await expect(page.getByTestId('import-question-count')).toHaveText('4');
     await expect(page.getByTestId('import-group-count')).toHaveText('2');
     await expect(page.getByTestId('import-summary')).toContainText('偵測到 4 題，其中 2 題組（共 4 子題）、2 單題');
     await expect(page.getByTestId('phase-badge')).toHaveText('等待開始');
