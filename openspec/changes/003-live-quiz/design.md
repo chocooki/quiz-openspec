@@ -30,30 +30,35 @@
 
 ### 2. submit（TECH_SPEC §7.9）
 
-整段在 `repo.transaction()` 的同步 callback：
+整段在 `repo.transaction()` 的同步 callback；Scheduler 排程必須等 transaction commit 成功後才建立：
 
 1. 解析 member token、取得 session，`assertPhase(session.phase, 'submit')`。
 2. 取得同活動題目；不存在或跨活動回 `QUESTION_NOT_FOUND`。
 3. 用既有 `validateAnswers()` 檢查子題數、trim、空值與 200 字上限。
 4. 檢查本組該題沒有 active／rejected submission，否則 `ALREADY_SUBMITTED`。
 5. 僅以 injected Clock 取得 `now`，在交易內取得下一個全域 seq。
-6. speed：`orderKey=nextOrderKey()`，題目設 settled。fair/open：設 window、`windowEndsAt=now+windowSec*1000`、新送出 orderKey=null；fair/window：orderKey=null；fair/settled：給下一個 orderKey。
+6. 依四種分支處理：
+   - speed：`orderKey=nextOrderKey()`，題目設 settled。
+   - fair/open：設 window、`windowEndsAt=now+windowSec*1000`，新送出 `orderKey=null`。
+   - fair/window：`orderKey=null`，保留既有 `windowEndsAt`；只要送出發生在截止瞬間（`now === windowEndsAt`）以前，就仍列入候選。
+   - fair/settled：給下一個 orderKey。
 7. 建立 active submission、刪除本組草稿。
-8. 交易成功後，fair/open 以 Scheduler 安排 `window:${questionId}`；publish 全部組與老師；回傳 submission id、serverTime、`now + WITHDRAW_LIMIT_MS`。
+8. transaction commit 成功後，只有 fair/open 以 Scheduler 安排 `window:${questionId}`；publish 全部組與老師；回傳 submission id、serverTime、`now + WITHDRAW_LIMIT_MS`。
 
 排程在 commit 後建立，避免交易回滾留下幽靈 timer；若 scheduler 同步觸發，也只會觀察已提交狀態。
 
 ### 3. settleWindow（TECH_SPEC §7.9）
 
-1. 讀題目；state 非 window 立即 return，確保冪等。
-2. 取得該題 `active && orderKey===null` 的候選。
-3. 沒候選時將題目回 open/null，publish 後結束。
-4. 用所有題目現有 submissions 計算 `teamScores`，取得結算當下分數。
-5. `sortFairCandidates` 依 score 升冪、serverTime 升冪、seq 升冪排序。
-6. 從 `nextOrderKey(該題全部送出)` 起連續指派 keys，持久化更新。
-7. 題目設 settled/null，publish 全部。
+1. 由 Scheduler 或 `end()` 觸發時，先依所有到期 window 的 `(windowEndsAt, question.number)` 排序；Scheduler 不得以 callback 建立順序取代此排序。
+2. 讀題目；state 非 window 立即 return，確保冪等。
+3. 取得該題 `active && orderKey===null` 的候選。
+4. 沒候選時將題目回 open/null，publish 後結束。
+5. 用所有題目現有 submissions 計算 `teamScores`，取得結算當下分數。
+6. `sortFairCandidates` 依 score 升冪、serverTime 升冪、seq 升冪排序。
+7. 從 `nextOrderKey(該題全部送出)` 起連續指派 keys，持久化更新。
+8. 題目設 settled/null，publish 全部。
 
-end 先將所有 window 題依 `(windowEndsAt, number)` 呼叫此流程，再 cancel 全部排程並設 ENDED；因此較早結算題會影響同時到期後題的公平分數。
+`end()` 先將所有 window 題依 `(windowEndsAt, number)` 呼叫此流程，再 cancel 全部排程並設 ENDED；自動到期也必須使用相同排序入口。因此較早結算題會影響同時到期後題的公平分數。測試須覆蓋：同一截止時間不同題號、不同截止時間、截止瞬間送出、結算當下分數，以及重複結算不推播。
 
 ### 4. 單一得主保證
 
@@ -96,7 +101,7 @@ teacher routes 增加 `POST /sessions/:id/start`、`/end`、`/reset`；play rout
 - ControlBar：依 UI_SPEC §4.1，三個控制按鈕固定顯示，控制列小字只取已儲存 session 設定。
 - StatusGrid：依 §4.7 與 T3，僅列有成員組別，顯示格子送出狀態、伺服器時間、順位、得主與 window 倒數；僅顯示「✗ 判錯」視覺狀態，不提供判錯按鈕。
 - AnswerCard：依 §5.3、S2、S3，READY 的輸入與送出停用；RUNNING 支援未送出、active 未滿／超過 10 秒、withdrawn。`rejected` 留給 004。
-- ENDED：依探索決定，003 顯示「已結束」與停用輸入，不建立 StudentResults；TeamView 的 Results 仍完整推播給 004 使用。
+- ENDED：TeamView 的 Results 仍依 TECH_SPEC §7.8 建立；003 是否直接渲染 `StudentResults` 與 §14.1 的 004 範圍衝突，暫列 Open Questions，不在本設計自行裁決。
 
 ### 11. 對既有程式的修改
 
@@ -125,7 +130,7 @@ teacher routes 增加 `POST /sessions/:id/start`、`/end`、`/reset`；play rout
 
 - [transaction 後排程失敗] → recover 會依持久化 deadline 重建排程，且 end 仍會同步結算。
 - [socket 快照覆蓋輸入游標] → 一秒本地編輯保護與 300ms debounce，代價是短暫顯示本地未確認值。
-- [ENDED Results 已存在但 004 UI 未完成] → 003 僅用安全的「已結束」過渡顯示，不宣稱已完成結果頁。
+- [ENDED UI 契約衝突] → 先保留 Results 資料投影，待規格裁決後再決定 003 是否渲染 `StudentResults`；不得以探索結論取代 TECH_SPEC。
 - [並行與效能測試依賴真實時間] → 僅 IT-CONC／IT-PERF 使用真實 timer，其餘維持測試替身。
 
 ## Migration Plan
@@ -134,4 +139,4 @@ teacher routes 增加 `POST /sessions/:id/start`、`/end`、`/reset`；play rout
 
 ## Open Questions
 
-無。ENDED 過渡顯示、recover 分工、E2E 獨立性與合理預設均已由探索決定。
+- TECH_SPEC §10.4 要求 ENDED 顯示 `StudentResults`，但 §14.1 將完整結果介面列在 004。需由規格擁有者裁決 003 的 Play ENDED UI；在裁決前不得將任一方案寫成已決定行為。

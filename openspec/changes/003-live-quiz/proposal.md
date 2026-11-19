@@ -15,7 +15,7 @@
 ### Non-goals
 
 - 004-results-export 的 `rejectWinner`、ResultsTable、ExportPanel、StudentResults、Sheet 寫回／還原、CSV 匯出均不在本 change。
-- AnswerCard 的 `rejected` 狀態與完整 Play ENDED 結果畫面屬 004。003 在 ENDED 僅顯示「已結束」並停用輸入框，供 004 以 StudentResults 取代。
+- AnswerCard 的 `rejected` 狀態與完整 Play ENDED 結果畫面屬 004；但 TECH_SPEC §10.4 對 ENDED 畫面的 `StudentResults` 定義與 §14.1 的 change 拆分存在衝突，實際 UI 行為須先依 design.md 的 Open Questions 裁決，不在本 proposal 自行決定。
 
 ## Capabilities
 
@@ -39,3 +39,7 @@
 - 前端：新增 `client/src/format.ts`、`hooks/useServerClock.ts`、ControlBar、StatusGrid、AnswerCard；修改 API、hooks、TeacherDashboard、Play 與 CSS。
 - 測試：新增 domain／service／component／integration／E2E 測試與 `server/test/helpers/seed.ts`，擴充測試伺服器 helper。
 - API：新增 §8.1 的 start、end、reset，以及 §8.3 的 draft、submission、withdraw 路徑；不加入 004 API。
+
+## Open Questions
+
+- TECH_SPEC §10.4 的 ENDED 狀態要求顯示 `StudentResults`，但 TECH_SPEC §14.1 將完整結果介面列在 004。此衝突須由規格擁有者裁決後，才能確定 003 的 Play ENDED UI。

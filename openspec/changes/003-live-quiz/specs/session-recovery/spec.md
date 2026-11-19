@@ -21,8 +21,8 @@
 - **THEN** 系統立即傳送原組別與最新狀態，不建立新成員
 
 ### Requirement: ENDED 的過渡顯示（TECH_SPEC §7.8、§14.1；探索決定 1）
-系統 SHALL 在 ENDED TeamView 提供 Results 資料。003 的 Play SHALL 顯示「已結束」並停用既有輸入，不渲染 StudentResults；完整結果介面 SHALL 留給 004。
+系統 SHALL 在 ENDED TeamView 提供 Results 資料。003 的 Play ENDED UI 需依 TECH_SPEC §10.4 與 §14.1 之間的範圍衝突裁決後實作；在裁決前不得預先決定是否渲染 `StudentResults`。
 
 #### Scenario: ENDED 保留結果資料但不顯示結果元件（UT-PROJ-06、UT-PROJ-07、UT-PROJ-08）
 - **WHEN** 活動進入 ENDED
-- **THEN** TeamView 有 Results 與正確撤回期限投影，且 003 介面不顯示 StudentResults
+- **THEN** TeamView 有 Results 與正確撤回期限投影；Play 是否顯示 `StudentResults` 依規格裁決結果決定
