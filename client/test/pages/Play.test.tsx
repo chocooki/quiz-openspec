@@ -65,6 +65,27 @@ describe('Play 頁', () => {
     expect(screen.getByTestId('my-nickname').textContent).toBe('小明');
   });
 
+  it('UT-UI-PLAY-02 補充（002）：匯入後 READY 顯示「等待老師開始」與「共 4 題」', async () => {
+    storage.saveMember({ token: 'tok_m', roomCode: 'K7Q2MX', memberId: 'mem_1' });
+    vi.mocked(api.getPlayState).mockResolvedValue({ ...makeTeamView(), me: { id: 'mem_1', nickname: '小明' } });
+    vi.mocked(socket.connectMember).mockReturnValue(vi.fn());
+    renderPlay();
+    expect(await screen.findByText('老師尚未匯入題目')).toBeTruthy();
+
+    const onState = vi.mocked(socket.connectMember).mock.calls[0][1];
+    const next = makeTeamView();
+    next.session.phase = 'READY';
+    next.questions = [1, 2, 3, 4].map((n) => ({
+      id: `q_${n}`, number: n, isGroup: n <= 2, subCount: n <= 2 ? 2 : 1,
+      subLabels: n <= 2 ? ['（1）', '（2）'] : [''],
+    }));
+    act(() => onState(next));
+    expect(screen.getByText('等待老師開始')).toBeTruthy();
+    expect(screen.getByText('共 4 題，開始後才能作答')).toBeTruthy();
+    expect(screen.queryByText('老師尚未匯入題目')).toBeNull();
+    expect(screen.getByTestId('phase-badge').textContent).toBe('等待開始');
+  });
+
   it('UT-UI-PLAY-02 Socket 回 UNAUTHORIZED：clearMember 並導向 /join?room=<roomCode>', async () => {
     storage.saveMember({ token: 'tok_m', roomCode: 'K7Q2MX', memberId: 'mem_1' });
     vi.mocked(api.getPlayState).mockResolvedValue({ ...makeTeamView(), me: { id: 'mem_1', nickname: '小明' } });

@@ -1,4 +1,4 @@
-import type { FairnessMode, PublicSessionInfo, TeacherView, TeamView } from '@quiz/shared';
+import type { FairnessMode, ImportSummary, PublicSessionInfo, TeacherView, TeamView } from '@quiz/shared';
 
 // design D8：REST 呼叫（TECH_SPEC §8）。非 2xx 丟 ApiError；請求未到達伺服器時 code = 'NETWORK'（design D12）
 
@@ -63,6 +63,13 @@ export function createSession(token: string, input: SettingsInput): Promise<Teac
 }
 export function updateSettings(token: string, sessionId: string, input: SettingsInput): Promise<TeacherView> {
   return request('PATCH', `/api/teacher/sessions/${enc(sessionId)}/settings`, { token, body: input });
+}
+export function importSheet(
+  token: string,
+  sessionId: string,
+  spreadsheet: string,
+): Promise<{ view: TeacherView; summary: ImportSummary }> {
+  return request('POST', `/api/teacher/sessions/${enc(sessionId)}/import`, { token, body: { spreadsheet } });
 }
 
 // ---------- 公開 ----------

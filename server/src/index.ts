@@ -1,13 +1,11 @@
 import { fileURLToPath } from 'node:url';
-import { AppError } from '@quiz/shared';
 import { createApp } from './app.js';
-import { ConfigError, loadConfig } from './config.js';
+import { ConfigError, createSheetsGateway, loadConfig } from './config.js';
 import { openDb } from './db/db.js';
 import { createRepo } from './db/repo.js';
 import { systemClock } from './ports/clock.js';
 import { cryptoIdGen } from './ports/ids.js';
 import { timerScheduler } from './ports/scheduler.js';
-import type { SheetsGateway } from './ports/sheetsGateway.js';
 
 // src/index.ts 與 dist/index.js 都在 server/ 下一層，因此 ../../ 即為 repo 根目錄
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -31,11 +29,8 @@ try {
   throw err;
 }
 
-// 001 尚未實作 SheetsGateway（屬於 002）：注入 stub，任何呼叫都回 SHEETS_ERROR（design Open Question 4）
-const stubSheets: SheetsGateway = {
-  fetchSnapshot: () => Promise.reject(new AppError('SHEETS_ERROR')),
-  writeCells: () => Promise.reject(new AppError('SHEETS_ERROR')),
-};
+// 依 SHEETS_MODE 組裝 gateway；fake 模式另掛載 /api/dev（TECH_SPEC §7.4、§8.4）
+const { sheets, devSheets } = createSheetsGateway(config);
 
 const repo = createRepo(openDb(config.dbPath));
 const { httpServer } = createApp({
@@ -43,7 +38,8 @@ const { httpServer } = createApp({
   clock: systemClock,
   scheduler: timerScheduler(systemClock),
   ids: cryptoIdGen,
-  sheets: stubSheets,
+  sheets,
+  ...(devSheets ? { devSheets } : {}),
   teacherPassword: config.teacherPassword,
   clientDir,
 });

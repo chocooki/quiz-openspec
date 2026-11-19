@@ -5,8 +5,9 @@ import type { AuthService } from '../services/authService.js';
 import type { SessionService } from '../services/sessionService.js';
 import { requireTeacher } from './auth.js';
 
-// TECH_SPEC §8.1（001 範圍：login、sessions、sessions/current、sessions/:id、settings）
+// TECH_SPEC §8.1（001 範圍：login、sessions、sessions/current、sessions/:id、settings；002：import）
 const loginBody = z.object({ password: z.string() });
+const importBody = z.object({ spreadsheet: z.string() });
 const settingsBody = z.object({
   teamCount: z.number().int().optional(),
   fairnessMode: z.enum(['speed', 'fair']).optional(),
@@ -40,6 +41,16 @@ export function teacherRoutes(auth: AuthService, service: SessionService): Route
 
   router.patch('/sessions/:id/settings', (req, res) => {
     res.json(service.updateSettings(req.params.id, settingsBody.parse(req.body ?? {})));
+  });
+
+  // 002：匯入 Guided Notes。Express 4 不會接住 Promise 錯誤，因此以 next(err) 交給 errorHandler
+  router.post('/sessions/:id/import', async (req, res, next) => {
+    try {
+      const { spreadsheet } = importBody.parse(req.body ?? {});
+      res.json(await service.importSheet(req.params.id, spreadsheet));
+    } catch (err) {
+      next(err);
+    }
   });
 
   return router;

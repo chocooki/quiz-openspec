@@ -4,6 +4,7 @@ import path from 'node:path';
 import express, { type Express } from 'express';
 import { Server } from 'socket.io';
 import type { Repo } from './db/repo.js';
+import { devRoutes } from './http/devRoutes.js';
 import { errorHandler } from './http/errorHandler.js';
 import { playRoutes } from './http/playRoutes.js';
 import { publicRoutes } from './http/publicRoutes.js';
@@ -15,13 +16,16 @@ import type { SheetsGateway } from './ports/sheetsGateway.js';
 import { createSocketBroadcaster } from './realtime/broadcaster.js';
 import { registerSocket } from './realtime/socket.js';
 import { AuthService } from './services/authService.js';
+import type { FakeSheetsDev } from './sheets/fakeGateway.js';
 import { SessionService } from './services/sessionService.js';
 
 /** createApp(deps) 的參數（design D12 補上的型別定義） */
 export interface AppDeps {
   repo: Repo; clock: Clock; scheduler: Scheduler; ids: IdGen; sheets: SheetsGateway;
   teacherPassword: string;
-  clientDir?: string;                     // 有 client/dist 時提供靜態檔與 SPA fallback
+  /** 只有 fake 模式提供；有值時才掛載 /api/dev（TECH_SPEC §8.4） */
+  devSheets?: FakeSheetsDev;
+  clientDir?: string;                    // 有 client/dist 時提供靜態檔與 SPA fallback
 }
 
 /** TECH_SPEC §2：createApp(deps) → { app, httpServer, io }（另回傳 service，design D12） */
@@ -55,6 +59,7 @@ export function createApp(deps: AppDeps): {
   app.use('/api/teacher', teacherRoutes(auth, service));
   app.use('/api/public', publicRoutes(service));
   app.use('/api/play', playRoutes(service));
+  if (deps.devSheets) app.use('/api/dev', devRoutes(deps.devSheets));
 
   const clientDir = deps.clientDir;
   if (clientDir && fs.existsSync(path.join(clientDir, 'index.html'))) {

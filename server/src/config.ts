@@ -1,7 +1,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { google } from 'googleapis';
+import type { SheetsGateway } from './ports/sheetsGateway.js';
+import { createFakeGateway, type FakeSheetsDev } from './sheets/fakeGateway.js';
+import { createGoogleGateway } from './sheets/googleGateway.js';
 
-// TECH_SPEC §3.4：啟動時驗證環境變數
+// TECH_SPEC §3.4：啟動時驗證環境變數；002 起另提供 createSheetsGateway（design D4）
+
+const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+
+/**
+ * 依 SHEETS_MODE 組裝 SheetsGateway（TECH_SPEC §14.1、§7.4；由 index.ts 呼叫）。
+ * fake → 讀 fakeSheetsDir 的 fixture，並作為 devRoutes 的 devSheets；google → 服務帳號 client，devSheets = null。
+ */
+export function createSheetsGateway(config: Config): { sheets: SheetsGateway; devSheets: FakeSheetsDev | null } {
+  if (config.sheetsMode === 'fake') {
+    const fake = createFakeGateway(config.fakeSheetsDir);
+    return { sheets: fake, devSheets: fake };
+  }
+  /* v8 ignore start -- 建立 Google client 需要真實金鑰檔（TEST_SPEC §2.3 允許排除，見 docs/test-report.md） */
+  const auth = new google.auth.GoogleAuth({
+    keyFile: config.googleCredentials ?? undefined,
+    scopes: [SHEETS_SCOPE],
+  });
+  const client = google.sheets({ version: 'v4', auth });
+  return { sheets: createGoogleGateway(client), devSheets: null };
+  /* v8 ignore stop */
+}
 
 export type SheetsMode = 'google' | 'fake';
 

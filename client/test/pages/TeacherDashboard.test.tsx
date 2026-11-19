@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ImportSummary, TeacherView } from '@quiz/shared';
 import { describe, expect, it, vi } from 'vitest';
 import * as api from '../../src/api';
 import { TeacherDashboard } from '../../src/pages/TeacherDashboard';
@@ -16,6 +17,7 @@ vi.mock('../../src/api', async (importOriginal) => {
     getSession: vi.fn(),
     createSession: vi.fn(),
     updateSettings: vi.fn(),
+    importSheet: vi.fn(),
     getPublicInfo: vi.fn(),
     joinSession: vi.fn(),
     getPlayState: vi.fn(),
@@ -29,6 +31,20 @@ vi.mock('../../src/storage', async (importOriginal) => {
 
 const API_FNS = ['login', 'getCurrentSession', 'getSession', 'createSession', 'updateSettings',
   'getPublicInfo', 'joinSession', 'getPlayState'] as const;
+
+const SUMMARY_A: ImportSummary = { questionCount: 4, groupCount: 2, singleCount: 2, subQuestionCount: 4, warnings: [] };
+
+function makeReadyView(): TeacherView {
+  const view = makeTeacherView({ phase: 'READY', spreadsheetId: 'fixture-template-a', sheetTitle: '學習單' });
+  const q = (n: number, isGroup: boolean) => ({
+    id: `q_${n}`, number: n, isGroup, subCount: isGroup ? 2 : 1,
+    subLabels: isGroup ? ['（1）', '（2）'] : [''],
+    state: 'open' as const, windowEndsAt: null, winnerTeamId: null,
+  });
+  view.questions = [q(1, true), q(2, true), q(3, false), q(4, false)];
+  view.importSummary = SUMMARY_A;
+  return view;
+}
 
 function renderDashboard() {
   storage.saveTeacher({ token: 'tok_teacher' });
@@ -132,6 +148,56 @@ describe('TeacherDashboard', () => {
     expect(storage.loadTeacher()).toBeNull();
     expect(API_FNS.map((name) => vi.mocked(api[name]).mock.calls.length)).toEqual(before);
     expect(disconnect).toHaveBeenCalled();
+  });
+
+  it('UT-UI-DASH-02 補充（002）：SETUP 顯示強調的匯入卡；匯入成功後顯示 READY 畫面與摘要', async () => {
+    vi.mocked(api.getCurrentSession).mockResolvedValue(makeTeacherView());
+    vi.mocked(api.importSheet).mockResolvedValue({ view: makeReadyView(), summary: SUMMARY_A });
+    vi.mocked(socket.connectTeacher).mockReturnValue(vi.fn());
+    const user = userEvent.setup();
+    const { container } = renderDashboard();
+    await screen.findByTestId('room-code');
+    expect(container.querySelector('.import-card.is-emphasis')).not.toBeNull();
+    expect(screen.queryByTestId('import-summary')).toBeNull();
+
+    await user.type(screen.getByTestId('import-input'), 'fixture-template-a');
+    await user.click(screen.getByTestId('import-submit'));
+
+    expect((await screen.findByTestId('import-question-count')).textContent).toBe('4');
+    expect(api.importSheet).toHaveBeenCalledTimes(1);
+    expect(api.importSheet).toHaveBeenCalledWith('tok_teacher', 'ses_1', 'fixture-template-a');
+    expect(screen.getByText('已匯入 4 題，等待學生加入')).toBeTruthy();
+    expect(screen.getByTestId('phase-badge').textContent).toBe('等待開始');
+    expect(container.querySelector('.import-card.is-emphasis')).toBeNull();
+  });
+
+  it('UT-UI-DASH-02 補充（002）：READY 重新整理後仍顯示摘要、題號清單，匯入框預填 spreadsheetId', async () => {
+    vi.mocked(api.getCurrentSession).mockResolvedValue(makeReadyView());
+    vi.mocked(socket.connectTeacher).mockReturnValue(vi.fn());
+    renderDashboard();
+    expect((await screen.findByTestId('import-summary')).textContent).toContain(
+      '偵測到 4 題，其中 2 題組（共 4 子題）、2 單題',
+    );
+    expect(screen.getByTestId('import-group-count').textContent).toBe('2');
+    expect(screen.getByText('已匯入 4 題，等待學生加入')).toBeTruthy();
+    expect(screen.queryByText('請先匯入 Guided Notes')).toBeNull();
+    expect((screen.getByTestId('import-input') as HTMLInputElement).value).toBe('fixture-template-a');
+    expect(screen.getAllByText('單題')).toHaveLength(2);
+    expect(screen.getAllByText('題組 · （1）（2）')).toHaveLength(2);
+  });
+
+  it('UT-UI-DASH-02 補充（002）：匯入失敗只在匯入卡內顯示一個 error-banner', async () => {
+    vi.mocked(api.getCurrentSession).mockResolvedValue(makeTeacherView());
+    vi.mocked(api.importSheet).mockRejectedValue(apiError(422, 'HEADER_NOT_FOUND'));
+    vi.mocked(socket.connectTeacher).mockReturnValue(vi.fn());
+    const user = userEvent.setup();
+    renderDashboard();
+    await screen.findByTestId('room-code');
+    await user.type(screen.getByTestId('import-input'), 'fixture-template-a');
+    await user.click(screen.getByTestId('import-submit'));
+    expect(await screen.findByText('學習單需要的格式')).toBeTruthy();
+    expect(screen.getAllByTestId('error-banner')).toHaveLength(1);
+    expect(screen.getByTestId('phase-badge').textContent).toBe('準備中');
   });
 
   it('UT-UI-DASH-03 沒有 teacher token：導向 /teacher/login', async () => {

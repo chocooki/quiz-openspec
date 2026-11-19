@@ -6,7 +6,9 @@ NCU SE6005 2026 軟體工程期末專題。老師匯入 Google Sheets 學習單�
 
 ## 功能清單
 
-目前完成 **001-session-and-join**（TECH_SPEC §14.1 第 1 列）：
+目前完成 **001-session-and-join**、**002-guided-notes-import**（TECH_SPEC §14.1 第 1、2 列）。
+
+001 活動與加入：
 
 - [x] 老師登入（`.env` 的管理密碼）與登出（只清除本分頁的 token，不呼叫伺服器）
 - [x] 建立活動：6 碼房間碼、預設 6 組、公平模式（視窗 3 秒）；系統同一時間只有一個活動，已有活動時不再顯示「建立活動」
@@ -16,7 +18,27 @@ NCU SE6005 2026 軟體工程期末專題。老師匯入 Google Sheets 學習單�
 - [x] 老師端即時看到各組人數與成員上線狀態（同一成員多分頁時，最後一個分頁關閉才算離線）
 - [x] 學生端只收到本組資料（`projectTeamView`），看不到他組成員
 
-尚未完成（後續 change）：匯入 Guided Notes（002）、搶答／公平判定／撤回（003）、結果／判錯／寫回／CSV（004）。
+002 匯入 Guided Notes：
+
+- [x] 貼上 Google Sheets 網址或試算表 ID 匯入（fake 模式可用範例 ID，見下方「fake 模式範例 ID」）
+- [x] 依「題號／作答」表頭自動辨識題號、題組（題號格縱向合併）與作答格位置，不寫死任何儲存格位址；合併資訊遺失時以作答格前綴（1）（2）判斷題組
+- [x] 保存每個作答格的位置與原始值（供之後寫回與還原）；系統只保存題號，不保存題目敘述
+- [x] 匯入摘要「偵測到 n 題，其中 g 題組（共 s 子題）、k 單題」、題號清單與警告（題號不連續、子題編號與列序不符）
+- [x] 等待開始階段可重新匯入（舊題目與草稿一併清除）；匯入失敗時階段與既有題目不變；找不到表頭時顯示格式說明
+- [x] 匯入後學生頁顯示「等待老師開始／共 n 題，開始後才能作答」
+
+尚未完成（後續 change）：搶答／公平判定／撤回（003）、結果／判錯／寫回／CSV（004）。
+
+## Guided Notes 格式（PRD §9）
+
+學習單必須保留「題號」與「作答」表頭結構，系統才能辨識：
+
+1. **同一列**要同時有「題號」與「作答」兩個表頭儲存格（前後空白不影響）；有多張工作表時使用第一張找得到表頭的工作表。
+2. 表頭以下，**題號欄填整數**（可寫成 `1`、`1.0`、`01`）；題號欄是其他內容（空白、`1a`、`一`）的列會略過。
+3. **題號格縱向合併多列＝題組**，合併範圍內每一列是一個子題；沒有合併就是單題。
+4. 作答格可以預先填前綴 `（1）`、`（2）`（全形或半形括號皆可），寫回答案時會保留前綴。
+5. 空白列與間隔列（包含橫向合併的分隔列）會自動略過。
+6. 題號重複時拒絕匯入；題號不連續（例如缺號）時仍會匯入並顯示警告。
 
 ## 使用情境（UI_SPEC §1.1）
 
@@ -68,8 +90,47 @@ npm run dev
 
 同時啟動 shared（`tsc -w`）、server（http://localhost:3000）與 client（http://localhost:5173，`/api`、`/socket.io` 轉給 3000）。瀏覽器開 <http://localhost:5173>：
 
-- 老師：首頁「我是老師」→ 輸入 `.env` 的 `TEACHER_PASSWORD` → 建立活動
+- 老師：首頁「我是老師」→ 輸入 `.env` 的 `TEACHER_PASSWORD` → 建立活動 → 在「匯入 Guided Notes」輸入試算表網址或範例 ID → 匯入
 - 學生：首頁「我是學生」→ 輸入房間碼 → 選組 → 填暱稱 → 加入（每位學生請用不同的瀏覽器設定檔或無痕視窗，因為 token 存在 localStorage）
+
+### fake 模式範例 ID（`SHEETS_MODE=fake`，預設）
+
+不需要任何 Google 設定，在匯入框直接輸入以下 ID 即可匯入：
+
+| 範例 ID | 內容 |
+| --- | --- |
+| `fixture-template-a` | 4 題：第 1、2 題為題組（各 2 子題），第 3、4 題單題 |
+| `fixture-template-b` | 6 題單題，題目之間有橫向合併的間隔列 |
+
+fake 模式讀取 `FAKE_SHEETS_DIR`（預設 `./fixtures/sheets`）中的 `<ID>.snapshot.json`。開發用 API（只在 fake 模式存在）：`GET /api/dev/fake-sheets/<ID>` 查看目前內容、`POST /api/dev/fake-sheets/<ID>/reset` 重新從檔案載入。
+
+### Google 模式（`SHEETS_MODE=google`）
+
+1. 到 [Google Cloud Console](https://console.cloud.google.com/) 建立（或選擇）一個專案。
+2. 在「API 和服務」啟用 **Google Sheets API**。
+3. 在「IAM 與管理 → 服務帳號」建立服務帳號，於該帳號的「金鑰」分頁新增 JSON 金鑰並下載。
+4. 把金鑰檔存成 repo 根目錄的 `secrets/service-account.json`（`secrets/` 已列在 `.gitignore`，**不要 commit**）。
+5. 開啟要匯入的 Google 試算表 → 「共用」→ 加入服務帳號的 email（金鑰 JSON 中的 `client_email`），權限設為「編輯者」（之後寫回需要）。
+6. `.env` 設定：
+
+   ```dotenv
+   SHEETS_MODE=google
+   GOOGLE_APPLICATION_CREDENTIALS=./secrets/service-account.json
+   ```
+
+7. 重新啟動 `npm run dev`，在匯入框貼上試算表網址（`https://docs.google.com/spreadsheets/d/<ID>/edit…`）或 ID。
+
+金鑰檔不存在時伺服器會以清楚的訊息結束；沒有共用給服務帳號時匯入會顯示「沒有權限存取試算表，請將試算表共用給服務帳號」。
+
+### 重新產生 fixtures（`npm run fixtures`）
+
+`fixtures/sheets/fixture-template-a.snapshot.json`、`fixture-template-b.snapshot.json` 由 `fixtures/sheets/template-a.xlsx`、`template-b.xlsx` 以 `scripts/xlsx-to-snapshot.mjs`（exceljs）產生，模擬 Google Sheets API 回傳的顯示值與合併範圍。修改 xlsx 後執行：
+
+```bash
+npm run fixtures
+```
+
+產物已 commit，平常執行測試或 E2E 不需要先跑這個指令。`template-*.expected.json` 是依規格手寫的期望解析結果，**不是**由程式產生。
 
 也可以建置後只用一個 port 執行：
 
@@ -111,6 +172,7 @@ npm run lint
 - `client/src/main.tsx`（React 掛載進入點）
 - `**/test/**`（測試與測試替身）
 - `**/*.d.ts`
+- `server/src/config.ts` 中 `createSheetsGateway` 建立 Google client 的分支（以 `/* v8 ignore start/stop */` 標註；需要真實服務帳號金鑰，改由人工驗收 MA-01、MA-02 確認）
 
 ## 專案結構
 

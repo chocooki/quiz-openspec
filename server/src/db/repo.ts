@@ -1,9 +1,24 @@
-import { AppError, type FairnessMode, type Member, type Phase, type Session, type Team } from '@quiz/shared';
+import {
+  AppError,
+  type AnswerSlot,
+  type FairnessMode,
+  type ImportSummary,
+  type Member,
+  type Phase,
+  type Question,
+  type QuestionState,
+  type Session,
+  type Team,
+} from '@quiz/shared';
 import { withTransaction, type Db } from './db.js';
 
-// 本 change（001）只實作 sessions、teams、members 的存取；其餘資料表屬於後續 change。
+// 001：sessions、teams、members；002：questions、answer_slots、sessions.import_summary（design D5）。
+// drafts、submissions 屬於後續 change。
 
 type Row = Record<string, unknown>;
+
+/** updateSession 的 patch：Session 欄位之外另可寫入 import_summary（TECH_SPEC §5 既有欄位） */
+export type SessionPatch = Partial<Omit<Session, 'id'>> & { importSummary?: ImportSummary | null };
 
 export interface Repo {
   readonly db: Db;
@@ -14,7 +29,15 @@ export interface Repo {
   getSessionByRoomCode(code: string): Session | null;
   getLatestSession(): Session | null;
   roomCodeExists(code: string): boolean;
-  updateSession(id: string, patch: Partial<Omit<Session, 'id'>>): void;
+  updateSession(id: string, patch: SessionPatch): void;
+  getImportSummary(sessionId: string): ImportSummary | null;
+  // questions、answer_slots
+  insertQuestion(q: Question): void;
+  listQuestions(sessionId: string): Question[];
+  insertSlot(s: AnswerSlot): void;
+  listSlotsBySession(sessionId: string): AnswerSlot[];
+  /** answer_slots、drafts、submissions 由 ON DELETE CASCADE 一併刪除 */
+  deleteQuestionsBySession(sessionId: string): void;
   // teams
   insertTeam(t: Team): void;
   listTeams(sessionId: string): Team[];
@@ -72,6 +95,32 @@ function toMember(r: Row): Member {
     token: r.token as string,
     joinedAt: r.joined_at as number,
     lastSeenAt: r.last_seen_at as number,
+  };
+}
+
+function toQuestion(r: Row): Question {
+  return {
+    id: r.id as string,
+    sessionId: r.session_id as string,
+    number: r.number as number,
+    isGroup: (r.is_group as number) === 1,
+    subCount: r.sub_count as number,
+    state: r.state as QuestionState,
+    windowEndsAt: (r.window_ends_at as number | null) ?? null,
+  };
+}
+
+function toSlot(r: Row): AnswerSlot {
+  return {
+    id: r.id as string,
+    questionId: r.question_id as string,
+    subNo: r.sub_no as number,
+    sheetTitle: r.sheet_title as string,
+    row: r.row as number,
+    col: r.col as number,
+    a1: r.a1 as string,
+    prefix: r.prefix as string,
+    originalValue: r.original_value as string,
   };
 }
 
@@ -141,8 +190,65 @@ export function createRepo(db: Db): Repo {
           params[`$${key}`] = (patch as Record<string, string | number | null>)[key];
         }
       }
+      if ('importSummary' in patch) {
+        sets.push('import_summary = $importSummary');
+        params.$importSummary = patch.importSummary == null ? null : JSON.stringify(patch.importSummary);
+      }
       if (sets.length === 0) return;
       run(`UPDATE sessions SET ${sets.join(', ')} WHERE id = $id`, params);
+    },
+    getImportSummary(sessionId) {
+      const r = get('SELECT import_summary FROM sessions WHERE id = $id', { $id: sessionId });
+      const raw = r?.import_summary as string | null | undefined;
+      return raw ? (JSON.parse(raw) as ImportSummary) : null;
+    },
+
+    insertQuestion(q) {
+      run(
+        `INSERT INTO questions (id, session_id, number, is_group, sub_count, state, window_ends_at)
+         VALUES ($id, $sessionId, $number, $isGroup, $subCount, $state, $windowEndsAt)`,
+        {
+          $id: q.id,
+          $sessionId: q.sessionId,
+          $number: q.number,
+          $isGroup: q.isGroup ? 1 : 0,
+          $subCount: q.subCount,
+          $state: q.state,
+          $windowEndsAt: q.windowEndsAt,
+        },
+      );
+    },
+    listQuestions(sessionId) {
+      return all('SELECT * FROM questions WHERE session_id = $sessionId ORDER BY number', {
+        $sessionId: sessionId,
+      }).map(toQuestion);
+    },
+    insertSlot(s) {
+      run(
+        `INSERT INTO answer_slots (id, question_id, sub_no, sheet_title, row, col, a1, prefix, original_value)
+         VALUES ($id, $questionId, $subNo, $sheetTitle, $row, $col, $a1, $prefix, $originalValue)`,
+        {
+          $id: s.id,
+          $questionId: s.questionId,
+          $subNo: s.subNo,
+          $sheetTitle: s.sheetTitle,
+          $row: s.row,
+          $col: s.col,
+          $a1: s.a1,
+          $prefix: s.prefix,
+          $originalValue: s.originalValue,
+        },
+      );
+    },
+    listSlotsBySession(sessionId) {
+      return all(
+        `SELECT s.* FROM answer_slots s JOIN questions q ON q.id = s.question_id
+         WHERE q.session_id = $sessionId ORDER BY q.number, s.sub_no`,
+        { $sessionId: sessionId },
+      ).map(toSlot);
+    },
+    deleteQuestionsBySession(sessionId) {
+      run('DELETE FROM questions WHERE session_id = $sessionId', { $sessionId: sessionId });
     },
 
     insertTeam(t) {

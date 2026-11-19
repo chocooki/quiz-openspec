@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import type { TeacherView } from '@quiz/shared';
+import type { ImportSummary as ImportSummaryData, TeacherView } from '@quiz/shared';
+import type { SettingsInput } from '../api';
 import { Brand } from '../components/Brand';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { LogoutIcon, PlusIcon } from '../components/icons';
+import { ImportForm } from '../components/ImportForm';
+import { ImportSummary } from '../components/ImportSummary';
 import { PhaseBadge } from '../components/PhaseBadge';
 import { RoomCode } from '../components/RoomCode';
 import { SettingsForm } from '../components/SettingsForm';
@@ -10,7 +14,7 @@ import { TeamList } from '../components/TeamList';
 import { useTeacher } from '../hooks/useTeacher';
 import { clearTeacher, loadTeacher } from '../storage';
 
-// TECH_SPEC §10.4、§12.1；UI_SPEC §4.1、§4.2、§7（設計稿 E2 空狀態、E3 準備中版面，不含匯入卡）
+// TECH_SPEC §10.4、§12.1；UI_SPEC §4.1、§4.2、§4.3、§7（設計稿 E2 空狀態、E3 準備中、T2 等待開始）
 // 控制列在 001 只有文字（design Open Question 3）：ControlBar 三顆按鈕屬於 003。
 
 function modeText(session: TeacherView['session']): string {
@@ -28,15 +32,56 @@ function ControlText({ view }: { view: TeacherView }) {
             <p className="controlbar-title">請先匯入 Guided Notes</p>
             <p className="controlbar-desc">匯入成功後才能開始搶答；學生現在就可以先加入。</p>
           </>
+        ) : session.phase === 'READY' ? (
+          <p className="controlbar-title">已匯入 {view.questions.length} 題，等待學生加入</p>
         ) : null}
       </div>
     </section>
   );
 }
 
+/** UI_SPEC §4.3：匯入卡（SETUP 時強調邊框）；有摘要時顯示 ImportSummary（重新整理後仍顯示） */
+function ImportCard({
+  view,
+  busy,
+  onImport,
+}: {
+  view: TeacherView;
+  busy: boolean;
+  onImport: (spreadsheet: string) => Promise<ImportSummaryData>;
+}) {
+  const emphasis = view.session.phase === 'SETUP';
+  return (
+    <section className={`card import-card${emphasis ? ' is-emphasis' : ''}`} aria-labelledby="import-title">
+      <h2 id="import-title">匯入 Guided Notes</h2>
+      <ImportForm busy={busy} onImport={onImport} initialValue={view.session.spreadsheetId} />
+      {view.importSummary && <ImportSummary summary={view.importSummary} questions={view.questions} />}
+    </section>
+  );
+}
+
 function TeacherDashboardContent() {
   const navigate = useNavigate();
-  const { view, error, busy, loading, createSession, updateSettings } = useTeacher();
+  const { view, error, busy, loading, createSession, updateSettings, importSheet } = useTeacher();
+  // 匯入失敗的錯誤由匯入卡內的 error-banner 顯示，頁面上方不重複顯示
+  const [importFailed, setImportFailed] = useState(false);
+
+  async function handleImport(spreadsheet: string): Promise<ImportSummaryData> {
+    setImportFailed(false);
+    try {
+      return await importSheet(spreadsheet);
+    } catch (err) {
+      setImportFailed(true);
+      throw err;
+    }
+  }
+
+  async function handleSaveSettings(input: SettingsInput): Promise<void> {
+    setImportFailed(false);
+    await updateSettings(input);
+  }
+
+  const showImport = view !== null && (view.session.phase === 'SETUP' || view.session.phase === 'READY');
 
   function logout() {
     // 不呼叫伺服器：清除本分頁 token，離開頁面時 useTeacher 會中斷 Socket
@@ -88,11 +133,12 @@ function TeacherDashboardContent() {
         </main>
       ) : (
         <main className="teacher-main">
-          {error && <ErrorBanner message={error.message} />}
+          {error && !importFailed && <ErrorBanner message={error.message} />}
           <ControlText view={view} />
           <div className="two-col">
             <div className="col-left">
-              <SettingsForm session={view.session} busy={busy} onSave={updateSettings} />
+              {showImport && <ImportCard view={view} busy={busy} onImport={handleImport} />}
+              <SettingsForm session={view.session} busy={busy} onSave={handleSaveSettings} />
             </div>
             <div className="col-right">
               <RoomCode roomCode={view.session.roomCode} />

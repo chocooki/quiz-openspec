@@ -5,7 +5,9 @@ import type { SheetSnapshot } from '@quiz/shared';
 import { createApp } from '../../src/app.js';
 import { openDb } from '../../src/db/db.js';
 import { createRepo } from '../../src/db/repo.js';
+import type { FakeSheetsDev } from '../../src/sheets/fakeGateway.js';
 import { FakeClock } from '../helpers/fakeClock.js';
+import { loadSnapshot } from '../helpers/fixtures.js';
 import { InMemorySheetsGateway } from '../helpers/inMemorySheets.js';
 import { ManualScheduler } from '../helpers/manualScheduler.js';
 import { SeqIdGen } from '../helpers/seqIdGen.js';
@@ -13,14 +15,21 @@ import { SeqIdGen } from '../helpers/seqIdGen.js';
 export const TEACHER_PASSWORD = 'it-pass';
 
 // TEST_SPEC §6：以 createApp 啟動真實 HTTP + Socket.IO（隨機 port），DB :memory:、FakeClock、ManualScheduler、InMemorySheetsGateway
-export async function startTestServer(opts?: { snapshots?: Record<string, SheetSnapshot> }) {
+// 002 起 InMemorySheetsGateway 預設載入兩份 fixture；devSheets 有值時掛載 /api/dev（TECH_SPEC §8.4）
+export async function startTestServer(opts?: { snapshots?: Record<string, SheetSnapshot>; devSheets?: FakeSheetsDev }) {
   const repo = createRepo(openDb(':memory:'));
   const clock = new FakeClock();
   const scheduler = new ManualScheduler(clock);
   const ids = new SeqIdGen();
-  const gateway = new InMemorySheetsGateway(opts?.snapshots ?? {});
+  const gateway = new InMemorySheetsGateway(
+    opts?.snapshots ?? {
+      'fixture-template-a': loadSnapshot('template-a'),
+      'fixture-template-b': loadSnapshot('template-b'),
+    },
+  );
   const { app, httpServer, io, service } = createApp({
     repo, clock, scheduler, ids, sheets: gateway, teacherPassword: TEACHER_PASSWORD,
+    ...(opts?.devSheets ? { devSheets: opts.devSheets } : {}),
   });
   await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
   const { port } = httpServer.address() as AddressInfo;

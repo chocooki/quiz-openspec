@@ -11,6 +11,7 @@ import {
   normalizeNickname,
   normalizeRoomCode,
   type FairnessMode,
+  type ImportSummary,
   type Member,
   type PublicSessionInfo,
   type Session,
@@ -19,16 +20,19 @@ import {
   type TeamView,
 } from '@quiz/shared';
 import type { Repo } from '../db/repo.js';
-import { assertPhase } from '../domain/phase.js';
+import { assertPhase, nextPhase } from '../domain/phase.js';
 import { projectTeacherView, projectTeamView, type SessionAggregate } from '../domain/projections.js';
 import type { Clock } from '../ports/clock.js';
 import type { IdGen } from '../ports/ids.js';
 import type { Scheduler } from '../ports/scheduler.js';
 import type { SheetsGateway } from '../ports/sheetsGateway.js';
 import type { Broadcaster } from '../realtime/broadcaster.js';
+import { parseSpreadsheetInput } from '../sheets/a1.js';
+import { parseGuidedNotes, summarize } from '../sheets/parser.js';
 
 // TECH_SPEC §7.9。001 實作：createSession、getCurrentSession、getTeacherView、updateSettings、
-// getPublicInfo、join、resolveMember、getTeamView、setOnline（以及 design D12 的 loadAggregate）。
+// getPublicInfo、join、resolveMember、getTeamView、setOnline（以及 design D12 的 loadAggregate）；
+// 002 實作：importSheet。
 
 export interface ServiceDeps {
   repo: Repo; clock: Clock; scheduler: Scheduler; ids: IdGen;
@@ -146,6 +150,64 @@ export class SessionService {
     return this.getTeacherView(sessionId);
   }
 
+  /**
+   * 匯入 Guided Notes（design D6）。所有可能失敗的步驟都在交易前完成，
+   * 任何錯誤都不改變 phase 與既有題目，也不推播。
+   */
+  async importSheet(
+    sessionId: string,
+    spreadsheetInput: string,
+  ): Promise<{ view: TeacherView; summary: ImportSummary }> {
+    const { repo, ids, sheets, broadcaster } = this.deps;
+    const session = this.requireSession(sessionId);
+    assertPhase(session.phase, 'import');
+    const spreadsheetId = parseSpreadsheetInput(spreadsheetInput);
+    const snapshot = await sheets.fetchSnapshot(spreadsheetId);
+    const result = parseGuidedNotes(snapshot);
+    const summary = summarize(result);
+
+    repo.transaction(() => {
+      // await 期間 phase 可能已改變
+      const current = this.requireSession(sessionId);
+      assertPhase(current.phase, 'import');
+      repo.deleteQuestionsBySession(sessionId);
+      for (const q of result.questions) {
+        const questionId = ids.id('q');
+        repo.insertQuestion({
+          id: questionId,
+          sessionId,
+          number: q.number,
+          isGroup: q.isGroup,
+          subCount: q.slots.length,
+          state: 'open',
+          windowEndsAt: null,
+        });
+        for (const s of q.slots) {
+          repo.insertSlot({
+            id: ids.id('slot'),
+            questionId,
+            subNo: s.subNo,
+            sheetTitle: s.sheetTitle,
+            row: s.row,
+            col: s.col,
+            a1: s.a1,
+            prefix: s.prefix,
+            originalValue: s.originalValue,
+          });
+        }
+      }
+      repo.updateSession(sessionId, {
+        spreadsheetId,
+        sheetTitle: result.sheetTitle,
+        importSummary: summary,
+        phase: nextPhase(current.phase, 'import'),
+      });
+    });
+
+    broadcaster.publish(sessionId);
+    return { view: this.getTeacherView(sessionId), summary };
+  }
+
   // ---------- 學生 ----------
 
   getPublicInfo(roomCode: string): PublicSessionInfo {
@@ -212,15 +274,16 @@ export class SessionService {
 
   // ---------- 內部輔助（design D12） ----------
 
-  /** 組出 SessionAggregate；001 的 questions、slots、drafts、submissions 皆為 [] */
+  /** 組出 SessionAggregate；drafts、submissions 仍為 []（003） */
   loadAggregate(sessionId: string): SessionAggregate {
     const { repo } = this.deps;
     const session = this.requireSession(sessionId);
     const members = repo.listMembersBySession(sessionId);
     return {
       session,
-      questions: [],
-      slots: [],
+      questions: repo.listQuestions(sessionId),
+      slots: repo.listSlotsBySession(sessionId),
+      importSummary: repo.getImportSummary(sessionId),
       teams: repo.listTeams(sessionId),
       members,
       drafts: [],

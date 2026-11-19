@@ -25,6 +25,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
+    "fixtures": "node scripts/xlsx-to-snapshot.mjs",
     "lint": "eslint . && tsc --noEmit -p shared && tsc --noEmit -p server && tsc --noEmit -p client && tsc --noEmit -p e2e"
   },
   "devDependencies": {
@@ -33,6 +34,7 @@
     "@vitest/coverage-v8": "^2.1.8",
     "concurrently": "^9.1.0",
     "eslint": "^9.17.0",
+    "exceljs": "^4.4.0",
     "globals": "^15.14.0",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.1",

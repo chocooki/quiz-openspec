@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { TeacherView } from '@quiz/shared';
+import type { ImportSummary, TeacherView } from '@quiz/shared';
 import * as api from '../api';
 import { toErrorView, type AppErrorView } from '../messages';
 import { connectTeacher } from '../socket';
 import { clearTeacher, loadTeacher } from '../storage';
 
-// TECH_SPEC §10.3（001 範圍：view、error、busy、createSession、updateSettings）。
+// TECH_SPEC §10.3（001 範圍：view、error、busy、createSession、updateSettings；002：importSheet）。
 // loading 為內部輔助：區分「尚在查詢」與「沒有活動（view = null）」，避免建立按鈕閃現。
 export function useTeacher(): {
   view: TeacherView | null;
@@ -15,6 +15,7 @@ export function useTeacher(): {
   loading: boolean;
   createSession(input: api.SettingsInput): Promise<void>;
   updateSettings(input: api.SettingsInput): Promise<void>;
+  importSheet(spreadsheet: string): Promise<ImportSummary>;
 } {
   const navigate = useNavigate();
   const [view, setView] = useState<TeacherView | null>(null);
@@ -126,5 +127,26 @@ export function useTeacher(): {
     [token, view, busy, handleError],
   );
 
-  return { view, error, busy, loading, createSession, updateSettings };
+  /** 匯入（design D9）：busy 時不呼叫 API 直接 reject；成功 setView 並回傳摘要；失敗設定 error 並 reject */
+  const importSheet = useCallback(
+    async (spreadsheet: string): Promise<ImportSummary> => {
+      if (!token || !view) throw new api.ApiError(0, 'SESSION_NOT_FOUND', 'SESSION_NOT_FOUND');
+      if (busy) throw new api.ApiError(0, 'BUSY', 'BUSY');
+      setBusy(true);
+      setError(null);
+      try {
+        const { view: next, summary } = await api.importSheet(token, view.session.id, spreadsheet);
+        if (mountedRef.current) setView(next);
+        return summary;
+      } catch (err) {
+        handleError(err);
+        throw err;
+      } finally {
+        if (mountedRef.current) setBusy(false);
+      }
+    },
+    [token, view, busy, handleError],
+  );
+
+  return { view, error, busy, loading, createSession, updateSettings, importSheet };
 }
