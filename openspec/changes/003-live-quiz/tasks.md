@@ -2,14 +2,14 @@
 
 ## 1. 共用與 repo
 
-- [ ] 1.1 擴充 `server/src/db/repo.ts` 的 drafts、submissions、全域 seq、題目 state／windowEndsAt 與 reset CRUD；將 partial unique index 衝突轉為 `ALREADY_SUBMITTED`，並新增 `server/test/db/repo.test.ts` 案例。（UT-REPO-02、UT-REPO-03、UT-REPO-04、UT-REPO-05、UT-REPO-06）
-- [ ] 1.2 建立 `server/test/helpers/seed.ts` 的 `seedRunning()`，使用既有 fake 依賴建立可設定的 RUNNING 活動，並確認預設 fixture、組數、成員數與 speed mode。（UT-SVC-SUB-01）
+- [x] 1.1 擴充 `server/src/db/repo.ts` 的 drafts、submissions、全域 seq、題目 state／windowEndsAt 與 reset CRUD；將 partial unique index 衝突轉為 `ALREADY_SUBMITTED`，並新增 `server/test/db/repo.test.ts` 案例。（UT-REPO-02、UT-REPO-03、UT-REPO-04、UT-REPO-05、UT-REPO-06）
+- [x] 1.2 建立 `server/test/helpers/seed.ts` 的 `seedRunning()`，使用既有 fake 依賴建立可設定的 RUNNING 活動，並確認預設 fixture、組數、成員數與 speed mode。（UT-SVC-SUB-01）
 
 ## 2. domain（ranking、settlement、projections）
 
-- [ ] 2.1 新增 `server/src/domain/ranking.ts`，實作 order、rank、winner、teamScores，並新增對應單元測試。（UT-RANK-01、UT-RANK-02、UT-RANK-03、UT-RANK-04、UT-RANK-05、UT-RANK-06、UT-RANK-07、UT-RANK-08、UT-RANK-09）
-- [ ] 2.2 新增 `server/src/domain/settlement.ts`，實作公平候選排序、orderKey 指派與下一順位計算，並新增對應單元測試。（UT-SETTLE-01、UT-SETTLE-02、UT-SETTLE-03、UT-SETTLE-04、UT-SETTLE-05、UT-SETTLE-06）
-- [ ] 2.3 擴充 `projections.ts` 的 TeacherView cells、題目得主／分數與 TeamView 本組 drafts、最新送出、ENDED Results，且維持 FR-10 過濾，更新既有投影測試。（UT-PROJ-02、UT-PROJ-03、UT-PROJ-04、UT-PROJ-05、UT-PROJ-06、UT-PROJ-07、UT-PROJ-08）
+- [x] 2.1 新增 `server/src/domain/ranking.ts`，實作 order、rank、winner、teamScores，並新增對應單元測試。（UT-RANK-01、UT-RANK-02、UT-RANK-03、UT-RANK-04、UT-RANK-05、UT-RANK-06、UT-RANK-07、UT-RANK-08、UT-RANK-09）
+- [x] 2.2 新增 `server/src/domain/settlement.ts`，實作公平候選排序、orderKey 指派與下一順位計算，並新增對應單元測試。（UT-SETTLE-01、UT-SETTLE-02、UT-SETTLE-03、UT-SETTLE-04、UT-SETTLE-05、UT-SETTLE-06）
+- [x] 2.3 擴充 `projections.ts` 的 TeacherView cells、題目得主／分數與 TeamView 本組 drafts、最新送出、ENDED Results，且維持 FR-10 過濾，更新既有投影測試。（UT-PROJ-02、UT-PROJ-03、UT-PROJ-04、UT-PROJ-05、UT-PROJ-06、UT-PROJ-07、UT-PROJ-08）
 
 ## 3. service 與 recover
 

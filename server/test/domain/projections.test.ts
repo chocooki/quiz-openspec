@@ -1,4 +1,4 @@
-import type { AnswerSlot, Member, Question, Session, Team } from '@quiz/shared';
+import type { AnswerSlot, Member, Question, Session, Submission, Team } from '@quiz/shared';
 import { describe, expect, it } from 'vitest';
 import {
   projectTeacherView,
@@ -113,6 +113,78 @@ describe('questionInfo', () => {
     expect(questionInfo(questions[0], slots).subLabels).toEqual(['']);
     expect(questionInfo(questions[1], slots)).toEqual({
       id: 'q_1', number: 1, isGroup: true, subCount: 2, subLabels: ['（1）', '（2）'],
+    });
+
+    function submission(id: string, questionId: string, teamId: string, memberId: string, over: Partial<Submission> = {}): Submission {
+      return {
+        id, sessionId: 'ses_1', questionId, teamId, memberId, answers: [`ANS-${id}`],
+        serverTime: 10, seq: 1, status: 'active', orderKey: 1, withdrawnAt: null, ...over,
+      };
+    }
+
+    describe('live projections', () => {
+      function liveAgg(phase: Session['phase'] = 'RUNNING'): SessionAggregate {
+        const base = makeAgg([]);
+        const questions = [
+          question('q_1', 1, false, 1),
+          question('q_2', 2, false, 1),
+        ];
+        const submissions = [
+          submission('sub_A1', 'q_1', 'team_A', 'mem_A1'),
+          submission('sub_B1', 'q_1', 'team_B', 'mem_B1', { id: 'sub_B1', orderKey: 2, seq: 2, answers: ['SECRET-ANS-B'] }),
+          submission('sub_A2-old', 'q_2', 'team_A', 'mem_A1', { id: 'sub_A2-old', seq: 3, status: 'withdrawn', withdrawnAt: 20 }),
+          submission('sub_A2', 'q_2', 'team_A', 'mem_A2', { id: 'sub_A2', seq: 4, serverTime: 20 }),
+        ];
+        return {
+          ...base,
+          session: { ...base.session, phase },
+          questions,
+          submissions,
+          drafts: [{ teamId: 'team_A', questionId: 'q_2', answers: ['draft'], updatedBy: 'mem_A2', updatedAt: 21 }],
+        };
+      }
+
+      it('UT-PROJ-02、UT-PROJ-03 TeacherView cells、winnerTeamId 與最新送出', () => {
+        const view = projectTeacherView(liveAgg(), NOW);
+        expect(view.cells).toHaveLength(4);
+        expect(view.questions.map((q) => q.winnerTeamId)).toEqual(['team_A', 'team_A']);
+        expect(view.cells.find((cell) => cell.questionId === 'q_2' && cell.teamId === 'team_A')?.submission?.id).toBe('sub_A2');
+        expect(view.cells.find((cell) => cell.questionId === 'q_1' && cell.teamId === 'team_B')?.submission?.answers).toEqual(['SECRET-ANS-B']);
+        expect(view.teams.map((team) => team.score)).toEqual([2, 0]);
+      });
+
+      it('UT-PROJ-04、UT-PROJ-05 RUNNING TeamView 僅包含本組草稿與最新送出', () => {
+        const view = projectTeamView(liveAgg(), 'team_A', NOW);
+        expect(view.drafts).toEqual({ q_2: { answers: ['draft'], updatedBy: 'mem_A2', updatedAt: 21 } });
+        expect(view.mySubmissions.q_1?.id).toBe('sub_A1');
+        const json = JSON.stringify(view);
+        for (const forbidden of ['SECRETNICKB', 'SECRET-ANS-B', 'mem_B1', 'sub_B1', 'rank', 'isWinner', 'score', 'state', 'windowEndsAt', 'winnerTeamId']) {
+          expect(json).not.toContain(forbidden);
+        }
+        expect(view.results).toBeNull();
+      });
+
+      it('UT-PROJ-06、UT-PROJ-07 ENDED results 與撤回期限', () => {
+        const agg = liveAgg('ENDED');
+        const view = projectTeamView(agg, 'team_A', NOW);
+        expect(view.mySubmissions.q_1?.withdrawableUntil).toBe(10_010);
+        expect(view.mySubmissions.q_2?.withdrawableUntil).toBe(10_020);
+        expect(view.results?.questions).toHaveLength(2);
+        expect(view.results?.scores[0]).toMatchObject({ teamId: 'team_A', score: 2 });
+      });
+
+      it('UT-PROJ-08 buildResults 依替補得主、分數降冪與組序排序', () => {
+        const agg = liveAgg('ENDED');
+        agg.submissions = [
+          submission('rejected', 'q_1', 'team_A', 'mem_A1', { status: 'rejected', orderKey: 1 }),
+          submission('winner', 'q_1', 'team_B', 'mem_B1', { id: 'winner', orderKey: 2, seq: 2 }),
+        ];
+        const results = projectTeamView(agg, 'team_A', NOW).results;
+        expect(results?.questions[0].winner?.teamId).toBe('team_B');
+        expect(results?.questions[0].ranking.map((item) => [item.teamId, item.status, item.isWinner])).toEqual([
+          ['team_A', 'rejected', false], ['team_B', 'active', true],
+        ]);
+      });
     });
   });
 

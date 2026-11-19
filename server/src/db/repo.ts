@@ -1,6 +1,7 @@
 import {
   AppError,
   type AnswerSlot,
+  type Draft,
   type FairnessMode,
   type ImportSummary,
   type Member,
@@ -8,13 +9,13 @@ import {
   type Question,
   type QuestionState,
   type Session,
+  type Submission,
+  type SubmissionStatus,
   type Team,
 } from '@quiz/shared';
 import { withTransaction, type Db } from './db.js';
 
 // 001：sessions、teams、members；002：questions、answer_slots、sessions.import_summary（design D5）。
-// drafts、submissions 屬於後續 change。
-
 type Row = Record<string, unknown>;
 
 /** updateSession 的 patch：Session 欄位之外另可寫入 import_summary（TECH_SPEC §5 既有欄位） */
@@ -34,6 +35,7 @@ export interface Repo {
   // questions、answer_slots
   insertQuestion(q: Question): void;
   listQuestions(sessionId: string): Question[];
+  updateQuestion(id: string, patch: { state?: QuestionState; windowEndsAt?: number | null }): void;
   insertSlot(s: AnswerSlot): void;
   listSlotsBySession(sessionId: string): AnswerSlot[];
   /** answer_slots、drafts、submissions 由 ON DELETE CASCADE 一併刪除 */
@@ -50,6 +52,20 @@ export interface Repo {
   listMembersBySession(sessionId: string): Member[];
   countMembers(teamId: string): number;
   updateMemberLastSeen(id: string, lastSeenAt: number): void;
+  // drafts
+  upsertDraft(draft: Draft): void;
+  getDraft(teamId: string, questionId: string): Draft | null;
+  listDraftsBySession(sessionId: string): Draft[];
+  deleteDraft(teamId: string, questionId: string): void;
+  deleteDraftsBySession(sessionId: string): void;
+  // submissions
+  insertSubmission(submission: Submission): void;
+  getSubmission(id: string): Submission | null;
+  listSubmissionsBySession(sessionId: string): Submission[];
+  listSubmissionsByQuestion(questionId: string): Submission[];
+  updateSubmission(id: string, patch: { status?: SubmissionStatus; orderKey?: number | null; withdrawnAt?: number | null }): void;
+  deleteSubmissionsBySession(sessionId: string): void;
+  nextSubmissionSeq(): number;
 }
 
 const SESSION_COLUMNS: Record<keyof Omit<Session, 'id'>, string> = {
@@ -121,6 +137,32 @@ function toSlot(r: Row): AnswerSlot {
     a1: r.a1 as string,
     prefix: r.prefix as string,
     originalValue: r.original_value as string,
+  };
+}
+
+function toDraft(r: Row): Draft {
+  return {
+    teamId: r.team_id as string,
+    questionId: r.question_id as string,
+    answers: JSON.parse(r.answers as string) as string[],
+    updatedBy: r.updated_by as string,
+    updatedAt: r.updated_at as number,
+  };
+}
+
+function toSubmission(r: Row): Submission {
+  return {
+    id: r.id as string,
+    sessionId: r.session_id as string,
+    questionId: r.question_id as string,
+    teamId: r.team_id as string,
+    memberId: r.member_id as string,
+    answers: JSON.parse(r.answers as string) as string[],
+    serverTime: r.server_time as number,
+    seq: r.seq as number,
+    status: r.status as SubmissionStatus,
+    orderKey: (r.order_key as number | null) ?? null,
+    withdrawnAt: (r.withdrawn_at as number | null) ?? null,
   };
 }
 
@@ -223,6 +265,19 @@ export function createRepo(db: Db): Repo {
         $sessionId: sessionId,
       }).map(toQuestion);
     },
+    updateQuestion(id, patch) {
+      const sets: string[] = [];
+      const params: Record<string, string | number | null> = { $id: id };
+      if ('state' in patch) {
+        sets.push('state = $state');
+        params.$state = patch.state ?? null;
+      }
+      if ('windowEndsAt' in patch) {
+        sets.push('window_ends_at = $windowEndsAt');
+        params.$windowEndsAt = patch.windowEndsAt ?? null;
+      }
+      if (sets.length > 0) run(`UPDATE questions SET ${sets.join(', ')} WHERE id = $id`, params);
+    },
     insertSlot(s) {
       run(
         `INSERT INTO answer_slots (id, question_id, sub_no, sheet_title, row, col, a1, prefix, original_value)
@@ -317,6 +372,105 @@ export function createRepo(db: Db): Repo {
     },
     updateMemberLastSeen(id, lastSeenAt) {
       run('UPDATE members SET last_seen_at = $t WHERE id = $id', { $id: id, $t: lastSeenAt });
+    },
+    upsertDraft(draft) {
+      run(
+        `INSERT INTO drafts (team_id, question_id, answers, updated_by, updated_at)
+         VALUES ($teamId, $questionId, $answers, $updatedBy, $updatedAt)
+         ON CONFLICT(team_id, question_id) DO UPDATE SET
+           answers = excluded.answers, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+        {
+          $teamId: draft.teamId,
+          $questionId: draft.questionId,
+          $answers: JSON.stringify(draft.answers),
+          $updatedBy: draft.updatedBy,
+          $updatedAt: draft.updatedAt,
+        },
+      );
+    },
+    getDraft(teamId, questionId) {
+      const r = get('SELECT * FROM drafts WHERE team_id = $teamId AND question_id = $questionId', {
+        $teamId: teamId,
+        $questionId: questionId,
+      });
+      return r ? toDraft(r) : null;
+    },
+    listDraftsBySession(sessionId) {
+      return all(
+        `SELECT d.* FROM drafts d JOIN questions q ON q.id = d.question_id
+         WHERE q.session_id = $sessionId ORDER BY q.number, d.team_id`,
+        { $sessionId: sessionId },
+      ).map(toDraft);
+    },
+    deleteDraft(teamId, questionId) {
+      run('DELETE FROM drafts WHERE team_id = $teamId AND question_id = $questionId', { $teamId: teamId, $questionId: questionId });
+    },
+    deleteDraftsBySession(sessionId) {
+      run(
+        `DELETE FROM drafts WHERE question_id IN (SELECT id FROM questions WHERE session_id = $sessionId)`,
+        { $sessionId: sessionId },
+      );
+    },
+    insertSubmission(submission) {
+      try {
+        run(
+          `INSERT INTO submissions
+           (id, session_id, question_id, team_id, member_id, answers, server_time, seq, status, order_key, withdrawn_at)
+           VALUES ($id, $sessionId, $questionId, $teamId, $memberId, $answers, $serverTime, $seq, $status, $orderKey, $withdrawnAt)`,
+          {
+            $id: submission.id,
+            $sessionId: submission.sessionId,
+            $questionId: submission.questionId,
+            $teamId: submission.teamId,
+            $memberId: submission.memberId,
+            $answers: JSON.stringify(submission.answers),
+            $serverTime: submission.serverTime,
+            $seq: submission.seq,
+            $status: submission.status,
+            $orderKey: submission.orderKey,
+            $withdrawnAt: submission.withdrawnAt,
+          },
+        );
+      } catch (err) {
+        if (isUniqueViolation(err, 'submissions.team_id, submissions.question_id')) {
+          throw new AppError('ALREADY_SUBMITTED');
+        }
+        throw err;
+      }
+    },
+    getSubmission(id) {
+      const r = get('SELECT * FROM submissions WHERE id = $id', { $id: id });
+      return r ? toSubmission(r) : null;
+    },
+    listSubmissionsBySession(sessionId) {
+      return all('SELECT * FROM submissions WHERE session_id = $sessionId ORDER BY seq', { $sessionId: sessionId }).map(toSubmission);
+    },
+    listSubmissionsByQuestion(questionId) {
+      return all('SELECT * FROM submissions WHERE question_id = $questionId ORDER BY seq', { $questionId: questionId }).map(toSubmission);
+    },
+    updateSubmission(id, patch) {
+      const sets: string[] = [];
+      const params: Record<string, string | number | null> = { $id: id };
+      if ('status' in patch) {
+        sets.push('status = $status');
+        params.$status = patch.status ?? null;
+      }
+      if ('orderKey' in patch) {
+        sets.push('order_key = $orderKey');
+        params.$orderKey = patch.orderKey ?? null;
+      }
+      if ('withdrawnAt' in patch) {
+        sets.push('withdrawn_at = $withdrawnAt');
+        params.$withdrawnAt = patch.withdrawnAt ?? null;
+      }
+      if (sets.length > 0) run(`UPDATE submissions SET ${sets.join(', ')} WHERE id = $id`, params);
+    },
+    deleteSubmissionsBySession(sessionId) {
+      run('DELETE FROM submissions WHERE session_id = $sessionId', { $sessionId: sessionId });
+    },
+    nextSubmissionSeq() {
+      const r = get('SELECT COALESCE(MAX(seq), 0) + 1 AS next_seq FROM submissions');
+      return Number(r?.next_seq ?? 1);
     },
   };
 }
