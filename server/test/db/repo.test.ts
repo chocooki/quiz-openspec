@@ -1,4 +1,4 @@
-import type { Session } from '@quiz/shared';
+import type { Session, Submission } from '@quiz/shared';
 import { describe, expect, it } from 'vitest';
 import { openDb, withTransaction } from '../../src/db/db.js';
 import { createRepo } from '../../src/db/repo.js';
@@ -91,5 +91,62 @@ describe('repo', () => {
       return 'ok';
     })).toBe('ok');
     expect(repo.getSession('ses_1')).not.toBeNull();
+  });
+
+  it('UT-REPO-02、UT-REPO-05、UT-REPO-06 drafts 與 submissions JSON、seq 可往返並遞增', () => {
+    const repo = createRepo(openDb(':memory:'));
+    repo.insertSession(sampleSession({ phase: 'RUNNING' }));
+    repo.insertTeam({ id: 'team_1', sessionId: 'ses_1', index: 1, name: '第 1 組' });
+    repo.insertMember({ id: 'mem_1', teamId: 'team_1', nickname: 'Amy', token: 'tok_1', joinedAt: 1, lastSeenAt: 1 }, 'amy');
+    repo.insertQuestion({ id: 'q_1', sessionId: 'ses_1', number: 1, isGroup: true, subCount: 2, state: 'open', windowEndsAt: null });
+    repo.upsertDraft({ teamId: 'team_1', questionId: 'q_1', answers: ['a"b', '第二格'], updatedBy: 'mem_1', updatedAt: 2 });
+    expect(repo.getDraft('team_1', 'q_1')?.answers).toEqual(['a"b', '第二格']);
+    const base: Submission = {
+      id: 'sub_1', sessionId: 'ses_1', questionId: 'q_1', teamId: 'team_1', memberId: 'mem_1',
+      answers: ['a"b', '第二格'], serverTime: 3, seq: repo.nextSubmissionSeq(), status: 'active',
+      orderKey: 1, withdrawnAt: null,
+    };
+    repo.insertSubmission(base);
+    expect(repo.nextSubmissionSeq()).toBe(2);
+    expect(repo.getSubmission('sub_1')).toEqual(base);
+    repo.updateSubmission('sub_1', { status: 'withdrawn', withdrawnAt: 4, orderKey: null });
+    expect(repo.getSubmission('sub_1')).toMatchObject({ status: 'withdrawn', withdrawnAt: 4, orderKey: null });
+  });
+
+  it('UT-REPO-03、UT-REPO-04 partial unique index 衝突轉為 ALREADY_SUBMITTED，撤回後可重送', () => {
+    const repo = createRepo(openDb(':memory:'));
+    repo.insertSession(sampleSession());
+    repo.insertTeam({ id: 'team_1', sessionId: 'ses_1', index: 1, name: '第 1 組' });
+    repo.insertMember({ id: 'mem_1', teamId: 'team_1', nickname: 'Amy', token: 'tok_1', joinedAt: 1, lastSeenAt: 1 }, 'amy');
+    repo.insertQuestion({ id: 'q_1', sessionId: 'ses_1', number: 1, isGroup: false, subCount: 1, state: 'open', windowEndsAt: null });
+    const sub: Submission = {
+      id: 'sub_1', sessionId: 'ses_1', questionId: 'q_1', teamId: 'team_1', memberId: 'mem_1',
+      answers: ['answer'], serverTime: 1, seq: 1, status: 'active', orderKey: 1, withdrawnAt: null,
+    };
+    repo.insertSubmission(sub);
+    expect(() => repo.insertSubmission({ ...sub, id: 'sub_2', seq: 2 })).toThrowError(
+      expect.objectContaining({ code: 'ALREADY_SUBMITTED' }),
+    );
+    repo.updateSubmission('sub_1', { status: 'withdrawn', withdrawnAt: 2 });
+    expect(() => repo.insertSubmission({ ...sub, id: 'sub_2', seq: 2 })).not.toThrow();
+  });
+
+  it('UT-REPO-04 reset CRUD 清除草稿與送出並重設題目狀態', () => {
+    const repo = createRepo(openDb(':memory:'));
+    repo.insertSession(sampleSession());
+    repo.insertTeam({ id: 'team_1', sessionId: 'ses_1', index: 1, name: '第 1 組' });
+    repo.insertMember({ id: 'mem_1', teamId: 'team_1', nickname: 'Amy', token: 'tok_1', joinedAt: 1, lastSeenAt: 1 }, 'amy');
+    repo.insertQuestion({ id: 'q_1', sessionId: 'ses_1', number: 1, isGroup: false, subCount: 1, state: 'settled', windowEndsAt: 9 });
+    repo.upsertDraft({ teamId: 'team_1', questionId: 'q_1', answers: ['a'], updatedBy: 'mem_1', updatedAt: 1 });
+    repo.insertSubmission({
+      id: 'sub_1', sessionId: 'ses_1', questionId: 'q_1', teamId: 'team_1', memberId: 'mem_1',
+      answers: ['a'], serverTime: 1, seq: 1, status: 'active', orderKey: 1, withdrawnAt: null,
+    });
+    repo.deleteDraftsBySession('ses_1');
+    repo.deleteSubmissionsBySession('ses_1');
+    repo.updateQuestion('q_1', { state: 'open', windowEndsAt: null });
+    expect(repo.listDraftsBySession('ses_1')).toEqual([]);
+    expect(repo.listSubmissionsBySession('ses_1')).toEqual([]);
+    expect(repo.listQuestions('ses_1')[0]).toMatchObject({ state: 'open', windowEndsAt: null });
   });
 });

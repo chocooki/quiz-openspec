@@ -11,11 +11,12 @@ import {
   type Team,
   type TeacherView,
   type TeamView,
+  type Results,
 } from '@quiz/shared';
+import { WITHDRAW_LIMIT_MS } from '@quiz/shared';
+import { rankSubmissions, teamScores, winnerOf } from './ranking.js';
 
 // TECH_SPEC §7.8。002 起投影題目資訊（questionInfo）與 importSummary（design D7）；
-// cells 為 []、drafts／mySubmissions 為 {}、results 為 null、score 為 0、winnerTeamId 為 null（003、004）。
-
 export interface SessionAggregate {
   session: Session; questions: Question[]; slots: AnswerSlot[]; teams: Team[];
   members: Member[]; drafts: Draft[]; submissions: Submission[]; onlineMemberIds: Set<string>;
@@ -50,16 +51,47 @@ function sortedTeams(agg: SessionAggregate): Team[] {
 }
 
 export function projectTeacherView(agg: SessionAggregate, now: number): TeacherView {
+  const submissionsByQuestion = new Map<string, typeof agg.submissions>();
+  for (const submission of agg.submissions) {
+    const list = submissionsByQuestion.get(submission.questionId) ?? [];
+    list.push(submission);
+    submissionsByQuestion.set(submission.questionId, list);
+  }
+  const scores = teamScores(agg.teams, submissionsByQuestion);
+  const memberNames = new Map(agg.members.map((member) => [member.id, member.nickname]));
+  const cells = sortedQuestions(agg).flatMap((question) => {
+    const ranked = rankSubmissions(submissionsByQuestion.get(question.id) ?? []);
+    const rankById = new Map(ranked.map((submission) => [submission.id, submission]));
+    return sortedTeams(agg).map((team) => {
+      const latest = (submissionsByQuestion.get(question.id) ?? [])
+        .filter((submission) => submission.teamId === team.id)
+        .sort((a, b) => b.seq - a.seq)[0];
+      const rankedLatest = latest ? rankById.get(latest.id) : undefined;
+      return {
+        questionId: question.id,
+        teamId: team.id,
+        submission: latest ? {
+          id: latest.id,
+          answers: [...latest.answers],
+          submittedBy: memberNames.get(latest.memberId) ?? '',
+          serverTime: latest.serverTime,
+          status: latest.status,
+          rank: rankedLatest?.rank ?? null,
+          isWinner: rankedLatest?.isWinner ?? false,
+        } : null,
+      };
+    });
+  });
   return {
     session: { ...agg.session },
     questions: sortedQuestions(agg).map((q) => ({
       ...questionInfo(q, agg.slots),
       state: q.state,
       windowEndsAt: q.windowEndsAt,
-      winnerTeamId: null,
+      winnerTeamId: winnerOf(submissionsByQuestion.get(q.id) ?? [])?.teamId ?? null,
     })),
-    teams: sortedTeams(agg).map((t) => ({ ...t, score: 0, members: membersOf(agg, t.id) })),
-    cells: [],
+    teams: sortedTeams(agg).map((t) => ({ ...t, score: scores.get(t.id) ?? 0, members: membersOf(agg, t.id) })),
+    cells,
     importSummary: agg.importSummary ?? null,
     serverNow: now,
   };
@@ -68,13 +100,82 @@ export function projectTeacherView(agg: SessionAggregate, now: number): TeacherV
 export function projectTeamView(agg: SessionAggregate, teamId: string, now: number): TeamView {
   const team = agg.teams.find((t) => t.id === teamId);
   if (!team) throw new AppError('TEAM_NOT_FOUND');
+  const drafts = Object.fromEntries(
+    agg.drafts
+      .filter((draft) => draft.teamId === teamId)
+      .map((draft) => [draft.questionId, {
+        answers: [...draft.answers], updatedBy: draft.updatedBy, updatedAt: draft.updatedAt,
+      }]),
+  );
+  const mySubmissions = Object.fromEntries(
+    sortedQuestions(agg).flatMap((question) => {
+      const latest = agg.submissions
+        .filter((submission) => submission.teamId === teamId && submission.questionId === question.id)
+        .sort((a, b) => b.seq - a.seq)[0];
+      if (!latest) return [];
+      return [[question.id, {
+        id: latest.id,
+        answers: [...latest.answers],
+        submittedBy: agg.members.find((member) => member.id === latest.memberId)?.nickname ?? '',
+        serverTime: latest.serverTime,
+        status: latest.status,
+        withdrawableUntil: latest.status === 'active' ? latest.serverTime + WITHDRAW_LIMIT_MS : null,
+      }]];
+    }),
+  );
   return {
     session: { roomCode: agg.session.roomCode, phase: agg.session.phase, round: agg.session.round },
     team: { id: team.id, name: team.name, members: membersOf(agg, team.id) },
     questions: sortedQuestions(agg).map((q) => questionInfo(q, agg.slots)),
-    drafts: {},
-    mySubmissions: {},
-    results: null,
+    drafts,
+    mySubmissions,
+    results: agg.session.phase === 'ENDED' ? buildResults(agg) : null,
     serverNow: now,
+  };
+}
+
+export function buildResults(agg: SessionAggregate): Results {
+  const teamById = new Map(agg.teams.map((team) => [team.id, team]));
+  const memberById = new Map(agg.members.map((member) => [member.id, member]));
+  const questions = sortedQuestions(agg).map((question) => {
+    const submissions = agg.submissions.filter((submission) => submission.questionId === question.id);
+    const ranked = rankSubmissions(submissions);
+    const winning = winnerOf(submissions);
+    const toResult = (submission: typeof agg.submissions[number], rank: number, isWinner: boolean) => ({
+      rank,
+      teamId: submission.teamId,
+      teamName: teamById.get(submission.teamId)?.name ?? '',
+      answers: [...submission.answers],
+      submittedBy: memberById.get(submission.memberId)?.nickname ?? '',
+      serverTime: submission.serverTime,
+      status: submission.status as 'active' | 'rejected',
+      isWinner,
+    });
+    return {
+      questionId: question.id,
+      number: question.number,
+      isGroup: question.isGroup,
+      subLabels: questionInfo(question, agg.slots).subLabels,
+      winner: winning ? {
+        teamId: winning.teamId,
+        teamName: teamById.get(winning.teamId)?.name ?? '',
+        answers: [...winning.answers],
+        submittedBy: memberById.get(winning.memberId)?.nickname ?? '',
+      } : null,
+      ranking: ranked.map((submission) => toResult(submission, submission.rank, submission.isWinner)),
+    };
+  });
+  const submissionsByQuestion = new Map<string, typeof agg.submissions>();
+  for (const submission of agg.submissions) {
+    const list = submissionsByQuestion.get(submission.questionId) ?? [];
+    list.push(submission);
+    submissionsByQuestion.set(submission.questionId, list);
+  }
+  const scores = teamScores(agg.teams, submissionsByQuestion);
+  return {
+    questions,
+    scores: sortedTeams(agg)
+      .map((team) => ({ teamId: team.id, teamName: team.name, score: scores.get(team.id) ?? 0 }))
+      .sort((a, b) => b.score - a.score || (teamById.get(a.teamId)?.index ?? 0) - (teamById.get(b.teamId)?.index ?? 0)),
   };
 }

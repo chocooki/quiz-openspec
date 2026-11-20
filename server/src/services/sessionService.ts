@@ -3,6 +3,7 @@ import {
   DEFAULT_FAIRNESS_MODE,
   DEFAULT_TEAM_COUNT,
   DEFAULT_WINDOW_SEC,
+  WITHDRAW_LIMIT_MS,
   MAX_TEAM_COUNT,
   MAX_WINDOW_SEC,
   MIN_TEAM_COUNT,
@@ -18,10 +19,15 @@ import {
   type Team,
   type TeacherView,
   type TeamView,
+  type Draft,
+  type Submission,
 } from '@quiz/shared';
 import type { Repo } from '../db/repo.js';
 import { assertPhase, nextPhase } from '../domain/phase.js';
 import { projectTeacherView, projectTeamView, type SessionAggregate } from '../domain/projections.js';
+import { nextOrderKey } from '../domain/settlement.js';
+import { sortFairCandidates, assignOrderKeys } from '../domain/settlement.js';
+import { teamScores } from '../domain/ranking.js';
 import type { Clock } from '../ports/clock.js';
 import type { IdGen } from '../ports/ids.js';
 import type { Scheduler } from '../ports/scheduler.js';
@@ -29,6 +35,7 @@ import type { SheetsGateway } from '../ports/sheetsGateway.js';
 import type { Broadcaster } from '../realtime/broadcaster.js';
 import { parseSpreadsheetInput } from '../sheets/a1.js';
 import { parseGuidedNotes, summarize } from '../sheets/parser.js';
+import { validateAnswers } from '@quiz/shared';
 
 // TECH_SPEC §7.9。001 實作：createSession、getCurrentSession、getTeacherView、updateSettings、
 // getPublicInfo、join、resolveMember、getTeamView、setOnline（以及 design D12 的 loadAggregate）；
@@ -208,6 +215,61 @@ export class SessionService {
     return { view: this.getTeacherView(sessionId), summary };
   }
 
+  start(sessionId: string): TeacherView {
+    const { repo, clock, broadcaster } = this.deps;
+    const session = this.requireSession(sessionId);
+    assertPhase(session.phase, 'start');
+    const questions = repo.listQuestions(sessionId);
+    if (questions.length === 0) throw new AppError('NO_QUESTIONS');
+    const now = clock.now();
+    repo.transaction(() => {
+      for (const question of questions) repo.updateQuestion(question.id, { state: 'open', windowEndsAt: null });
+      repo.updateSession(sessionId, { phase: 'RUNNING', startedAt: now, endedAt: null });
+    });
+    broadcaster.publish(sessionId);
+    return this.getTeacherView(sessionId);
+  }
+
+  end(sessionId: string): TeacherView {
+    const { repo, clock, scheduler, broadcaster } = this.deps;
+    const session = this.requireSession(sessionId);
+    assertPhase(session.phase, 'end');
+    const windows = repo.listQuestions(sessionId)
+      .filter((question) => question.state === 'window')
+      .sort((a, b) => (a.windowEndsAt ?? 0) - (b.windowEndsAt ?? 0) || a.number - b.number);
+    for (const question of windows) this.settleWindow(question.id);
+    scheduler.cancelAll();
+    repo.transaction(() => {
+      repo.updateSession(sessionId, { phase: 'ENDED', endedAt: clock.now() });
+    });
+    broadcaster.publish(sessionId);
+    return this.getTeacherView(sessionId);
+  }
+
+  reset(sessionId: string): TeacherView {
+    const { repo, broadcaster } = this.deps;
+    const session = this.requireSession(sessionId);
+    assertPhase(session.phase, 'reset');
+    const memberIds = repo.listMembersBySession(sessionId).map((member) => member.id);
+    repo.transaction(() => {
+      repo.deleteDraftsBySession(sessionId);
+      repo.deleteSubmissionsBySession(sessionId);
+      for (const question of repo.listQuestions(sessionId)) {
+        repo.updateQuestion(question.id, { state: 'open', windowEndsAt: null });
+      }
+      repo.updateSession(sessionId, {
+        phase: 'READY',
+        round: session.round + 1,
+        startedAt: null,
+        endedAt: null,
+      });
+    });
+    for (const memberId of memberIds) this.online.delete(memberId);
+    this.deps.scheduler.cancelAll();
+    broadcaster.publish(sessionId);
+    return this.getTeacherView(sessionId);
+  }
+
   // ---------- 學生 ----------
 
   getPublicInfo(roomCode: string): PublicSessionInfo {
@@ -257,6 +319,172 @@ export class SessionService {
     return projectTeamView(this.loadAggregate(member.sessionId), member.teamId, this.deps.clock.now());
   }
 
+  updateDraft(memberToken: string, questionId: string, answers: string[]): void {
+    const member = this.resolveMember(memberToken);
+    const session = this.requireSession(member.sessionId);
+    assertPhase(session.phase, 'draft');
+    const question = this.findQuestion(session.id, questionId);
+    if (!Array.isArray(answers) || answers.length !== question.subCount || answers.some((answer) => typeof answer !== 'string')) {
+      throw new AppError('INVALID_INPUT');
+    }
+    if (answers.some((answer) => answer.length > 200)) throw new AppError('ANSWER_TOO_LONG');
+    const hasLiveSubmission = this.deps.repo.listSubmissionsByQuestion(question.id)
+      .some((submission) => submission.teamId === member.teamId && (submission.status === 'active' || submission.status === 'rejected'));
+    if (hasLiveSubmission) throw new AppError('ALREADY_SUBMITTED');
+    this.deps.repo.transaction(() => {
+      const current = this.requireSession(member.sessionId);
+      assertPhase(current.phase, 'draft');
+      const liveSubmission = this.deps.repo.listSubmissionsByQuestion(question.id)
+        .some((submission) => submission.teamId === member.teamId && (submission.status === 'active' || submission.status === 'rejected'));
+      if (liveSubmission) throw new AppError('ALREADY_SUBMITTED');
+      const draft: Draft = {
+        teamId: member.teamId,
+        questionId: question.id,
+        answers: [...answers],
+        updatedBy: member.id,
+        updatedAt: this.deps.clock.now(),
+      };
+      this.deps.repo.upsertDraft(draft);
+    });
+    this.deps.broadcaster.publish(session.id, { teacher: false, teamIds: [member.teamId] });
+  }
+
+  submit(
+    memberToken: string,
+    questionId: string,
+    answers: string[],
+  ): { submissionId: string; serverTime: number; withdrawableUntil: number } {
+    const member = this.resolveMember(memberToken);
+    const { repo, clock, ids, scheduler, broadcaster } = this.deps;
+    const session = this.requireSession(member.sessionId);
+    assertPhase(session.phase, 'submit');
+    let scheduleAt: number | null = null;
+    const now = clock.now();
+    let result: { submissionId: string; serverTime: number; withdrawableUntil: number };
+    repo.transaction(() => {
+      const current = this.requireSession(member.sessionId);
+      assertPhase(current.phase, 'submit');
+      const question = this.findQuestion(current.id, questionId);
+      const validated = validateAnswers(answers, question.subCount, question.isGroup);
+      const submissions = repo.listSubmissionsByQuestion(question.id);
+      if (submissions.some((submission) =>
+        submission.teamId === member.teamId && (submission.status === 'active' || submission.status === 'rejected'))) {
+        throw new AppError('ALREADY_SUBMITTED');
+      }
+      const seq = repo.nextSubmissionSeq();
+      let orderKey: number | null = null;
+      if (current.fairnessMode === 'speed') {
+        orderKey = nextOrderKey(submissions);
+        repo.updateQuestion(question.id, { state: 'settled', windowEndsAt: null });
+      } else if (question.state === 'open') {
+        scheduleAt = now + current.windowSec * 1000;
+        repo.updateQuestion(question.id, { state: 'window', windowEndsAt: scheduleAt });
+      } else if (question.state === 'settled') {
+        orderKey = nextOrderKey(submissions);
+      }
+      const submission: Submission = {
+        id: ids.id('sub'),
+        sessionId: current.id,
+        questionId: question.id,
+        teamId: member.teamId,
+        memberId: member.id,
+        answers: validated,
+        serverTime: now,
+        seq,
+        status: 'active',
+        orderKey,
+        withdrawnAt: null,
+      };
+      repo.insertSubmission(submission);
+      repo.deleteDraft(member.teamId, question.id);
+      result = {
+        submissionId: submission.id,
+        serverTime: now,
+        withdrawableUntil: now + WITHDRAW_LIMIT_MS,
+      };
+    });
+    if (scheduleAt !== null) {
+      scheduler.schedule(`window:${questionId}`, scheduleAt, () => this.settleDueWindows(member.sessionId));
+    }
+    broadcaster.publish(member.sessionId);
+    return result!;
+  }
+
+  withdraw(memberToken: string, submissionId: string): void {
+    const member = this.resolveMember(memberToken);
+    const { repo, clock, scheduler, broadcaster } = this.deps;
+    const session = this.requireSession(member.sessionId);
+    assertPhase(session.phase, 'withdraw');
+    const submission = repo.getSubmission(submissionId);
+    if (!submission || submission.sessionId !== session.id || submission.teamId !== member.teamId) {
+      throw new AppError('SUBMISSION_NOT_FOUND');
+    }
+    if (submission.status !== 'active') throw new AppError('INVALID_STATE');
+    const now = clock.now();
+    if (now - submission.serverTime > WITHDRAW_LIMIT_MS) throw new AppError('WITHDRAW_WINDOW_EXPIRED');
+    const question = this.findQuestion(session.id, submission.questionId);
+    repo.transaction(() => {
+      repo.updateSubmission(submission.id, { status: 'withdrawn', withdrawnAt: now });
+      if (question.state === 'window') {
+        const remaining = repo.listSubmissionsByQuestion(question.id)
+          .some((candidate) => candidate.status === 'active' && candidate.orderKey === null && candidate.id !== submission.id);
+        if (!remaining) repo.updateQuestion(question.id, { state: 'open', windowEndsAt: null });
+      }
+    });
+    if (question.state === 'window' && repo.getSubmission(submission.id)?.status === 'withdrawn') {
+      const currentQuestion = this.findQuestion(session.id, question.id);
+      if (currentQuestion.state === 'open') scheduler.cancel(`window:${question.id}`);
+    }
+    broadcaster.publish(session.id);
+  }
+
+  settleWindow(questionId: string): void {
+    const { repo, broadcaster } = this.deps;
+    const sessionId = this.findQuestionSessionId(questionId);
+    let changed = false;
+    repo.transaction(() => {
+      const question = this.findQuestion(sessionId, questionId);
+      if (question.state !== 'window') return;
+      changed = true;
+      const submissions = repo.listSubmissionsByQuestion(questionId);
+      const candidates = submissions.filter((submission) => submission.status === 'active' && submission.orderKey === null);
+      if (candidates.length === 0) {
+        repo.updateQuestion(questionId, { state: 'open', windowEndsAt: null });
+        return;
+      }
+      const allSubmissions = repo.listSubmissionsBySession(sessionId);
+      const byQuestion = new Map<string, Submission[]>();
+      for (const submission of allSubmissions) {
+        const list = byQuestion.get(submission.questionId) ?? [];
+        list.push(submission);
+        byQuestion.set(submission.questionId, list);
+      }
+      const scores = teamScores(repo.listTeams(sessionId), byQuestion);
+      const sorted = sortFairCandidates(candidates, scores);
+      const keys = assignOrderKeys(sorted, nextOrderKey(submissions));
+      for (const [id, orderKey] of keys) repo.updateSubmission(id, { orderKey });
+      repo.updateQuestion(questionId, { state: 'settled', windowEndsAt: null });
+    });
+    if (changed) broadcaster.publish(sessionId);
+  }
+
+  recover(): void {
+    this.online.clear();
+    const now = this.deps.clock.now();
+    for (const session of this.deps.repo.listSessionsByPhase('RUNNING')) {
+      const windows = this.deps.repo.listQuestions(session.id)
+        .filter((question) => question.state === 'window')
+        .sort((a, b) => (a.windowEndsAt ?? 0) - (b.windowEndsAt ?? 0) || a.number - b.number);
+      for (const question of windows) {
+        if (question.windowEndsAt !== null && question.windowEndsAt <= now) {
+          this.settleWindow(question.id);
+        } else if (question.windowEndsAt !== null) {
+          this.deps.scheduler.schedule(`window:${question.id}`, question.windowEndsAt, () => this.settleDueWindows(session.id));
+        }
+      }
+    }
+  }
+
   // ---------- 連線狀態 ----------
 
   setOnline(memberId: string, online: boolean): void {
@@ -274,7 +502,7 @@ export class SessionService {
 
   // ---------- 內部輔助（design D12） ----------
 
-  /** 組出 SessionAggregate；drafts、submissions 仍為 []（003） */
+  /** 組出供 HTTP、Socket 與投影共用的持久化 aggregate。 */
   loadAggregate(sessionId: string): SessionAggregate {
     const { repo } = this.deps;
     const session = this.requireSession(sessionId);
@@ -286,8 +514,8 @@ export class SessionService {
       importSummary: repo.getImportSummary(sessionId),
       teams: repo.listTeams(sessionId),
       members,
-      drafts: [],
-      submissions: [],
+      drafts: repo.listDraftsBySession(sessionId),
+      submissions: repo.listSubmissionsBySession(sessionId),
       onlineMemberIds: new Set(members.filter((m) => this.online.has(m.id)).map((m) => m.id)),
     };
   }
@@ -302,5 +530,26 @@ export class SessionService {
     const session = this.deps.repo.getSessionByRoomCode(normalizeRoomCode(roomCode));
     if (!session) throw new AppError('SESSION_NOT_FOUND');
     return session;
+  }
+
+  private findQuestion(sessionId: string, questionId: string) {
+    const question = this.deps.repo.listQuestions(sessionId).find((candidate) => candidate.id === questionId);
+    if (!question) throw new AppError('QUESTION_NOT_FOUND');
+    return question;
+  }
+
+  private findQuestionSessionId(questionId: string): string {
+    const row = this.deps.repo.db.prepare('SELECT session_id FROM questions WHERE id = $questionId').get({ $questionId: questionId }) as
+      { session_id?: string } | undefined;
+    if (!row?.session_id) throw new AppError('QUESTION_NOT_FOUND');
+    return row.session_id;
+  }
+
+  private settleDueWindows(sessionId: string): void {
+    const now = this.deps.clock.now();
+    const due = this.deps.repo.listQuestions(sessionId)
+      .filter((question) => question.state === 'window' && question.windowEndsAt !== null && question.windowEndsAt <= now)
+      .sort((a, b) => (a.windowEndsAt! - b.windowEndsAt!) || a.number - b.number);
+    for (const question of due) this.settleWindow(question.id);
   }
 }

@@ -11,34 +11,13 @@ import { PhaseBadge } from '../components/PhaseBadge';
 import { RoomCode } from '../components/RoomCode';
 import { SettingsForm } from '../components/SettingsForm';
 import { TeamList } from '../components/TeamList';
+import { ControlBar } from '../components/ControlBar';
+import { StatusGrid } from '../components/StatusGrid';
 import { useTeacher } from '../hooks/useTeacher';
 import { clearTeacher, loadTeacher } from '../storage';
 
 // TECH_SPEC §10.4、§12.1；UI_SPEC §4.1、§4.2、§4.3、§7（設計稿 E2 空狀態、E3 準備中、T2 等待開始）
 // 控制列在 001 只有文字（design Open Question 3）：ControlBar 三顆按鈕屬於 003。
-
-function modeText(session: TeacherView['session']): string {
-  return session.fairnessMode === 'fair' ? `公平模式（視窗 ${session.windowSec} 秒）` : '純速度';
-}
-
-function ControlText({ view }: { view: TeacherView }) {
-  const { session } = view;
-  return (
-    <section className="card controlbar" aria-label="控制列">
-      <div>
-        <p className="controlbar-meta">第 {session.round} 輪 · {modeText(session)}</p>
-        {session.phase === 'SETUP' ? (
-          <>
-            <p className="controlbar-title">請先匯入 Guided Notes</p>
-            <p className="controlbar-desc">匯入成功後才能開始搶答；學生現在就可以先加入。</p>
-          </>
-        ) : session.phase === 'READY' ? (
-          <p className="controlbar-title">已匯入 {view.questions.length} 題，等待學生加入</p>
-        ) : null}
-      </div>
-    </section>
-  );
-}
 
 /** UI_SPEC §4.3：匯入卡（SETUP 時強調邊框）；有摘要時顯示 ImportSummary（重新整理後仍顯示） */
 function ImportCard({
@@ -62,7 +41,7 @@ function ImportCard({
 
 function TeacherDashboardContent() {
   const navigate = useNavigate();
-  const { view, error, busy, loading, createSession, updateSettings, importSheet } = useTeacher();
+  const { view, error, busy, loading, createSession, updateSettings, importSheet, start, end, reset } = useTeacher();
   // 匯入失敗的錯誤由匯入卡內的 error-banner 顯示，頁面上方不重複顯示
   const [importFailed, setImportFailed] = useState(false);
 
@@ -134,7 +113,8 @@ function TeacherDashboardContent() {
       ) : (
         <main className="teacher-main">
           {error && !importFailed && <ErrorBanner message={error.message} />}
-          <ControlText view={view} />
+          <ControlBar view={view} busy={busy} onStart={() => void start()} onEnd={() => void end()} onReset={() => void reset()} />
+          {view.session.phase === 'RUNNING' && <StatusGrid view={view} />}
           <div className="two-col">
             <div className="col-left">
               {showImport && <ImportCard view={view} busy={busy} onImport={handleImport} />}
