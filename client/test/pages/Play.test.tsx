@@ -104,4 +104,21 @@ describe('Play 頁', () => {
     renderPlay();
     expect((await screen.findByTestId('error-banner')).textContent).toBe('發生未預期錯誤，請重新整理');
   });
+
+  it('UT-UI-PLAY-03 ENDED 顯示學生結果且不顯示作答卡', async () => {
+    storage.saveMember({ token: 'tok_m', roomCode: 'K7Q2MX', memberId: 'mem_1' });
+    const view = makeTeamView();
+    view.session.phase = 'ENDED';
+    view.questions = [{ id: 'q1', number: 1, isGroup: false, subCount: 1, subLabels: [''] }];
+    view.results = {
+      questions: [{ questionId: 'q1', number: 1, isGroup: false, subLabels: [''], winner: null, ranking: [] }],
+      scores: [{ teamId: 'team_1', teamName: '第 1 組', score: 0 }],
+    };
+    vi.mocked(api.getPlayState).mockResolvedValue({ ...view, me: { id: 'mem_1', nickname: '小明' } });
+    vi.mocked(socket.connectMember).mockReturnValue(vi.fn());
+    renderPlay();
+    expect(await screen.findByTestId('student-results')).toBeTruthy();
+    expect(screen.getByTestId('student-result-1')).toBeTruthy();
+    expect(screen.queryByTestId('answer-card-1')).toBeNull();
+  });
 });

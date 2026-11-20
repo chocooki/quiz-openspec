@@ -3,6 +3,7 @@ import { ErrorBanner } from '../components/ErrorBanner';
 import { ClockIcon, DocumentIcon } from '../components/icons';
 import { TeamHeader } from '../components/TeamHeader';
 import { AnswerCard } from '../components/AnswerCard';
+import { StudentResults } from '../components/StudentResults';
 import { usePlay } from '../hooks/usePlay';
 import { loadMember } from '../storage';
 
@@ -35,7 +36,7 @@ function PlayContent() {
               </div>
             </section>}
             {view.session.phase === 'RUNNING' && <p className="play-hint">同組成員共同編輯同一份答案，任何人按下送出就代表全組送出。</p>}
-            {view.questions.map((question) => (
+            {view.session.phase === 'ENDED' ? <StudentResults view={view} /> : view.questions.map((question) => (
               <AnswerCard
                 key={question.id}
                 question={question}

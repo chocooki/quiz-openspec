@@ -9,6 +9,7 @@ import type { Clock } from '../../src/ports/clock.js';
 import type { IdGen } from '../../src/ports/ids.js';
 import { timerScheduler, type Scheduler } from '../../src/ports/scheduler.js';
 import type { FakeSheetsDev } from '../../src/sheets/fakeGateway.js';
+import type { SheetsGateway } from '../../src/ports/sheetsGateway.js';
 import { FakeClock } from '../helpers/fakeClock.js';
 import { loadSnapshot } from '../helpers/fixtures.js';
 import { InMemorySheetsGateway } from '../helpers/inMemorySheets.js';
@@ -27,6 +28,7 @@ export async function startTestServer(opts?: {
   scheduler?: Scheduler;
   ids?: IdGen;
   recover?: boolean;
+  gateway?: SheetsGateway;
 }) {
   const db = openDb(opts?.dbPath ?? ':memory:');
   const repo = createRepo(db);
@@ -34,7 +36,7 @@ export async function startTestServer(opts?: {
   const scheduler = opts?.scheduler
     ?? (clock instanceof FakeClock ? new ManualScheduler(clock) : timerScheduler(clock));
   const ids = opts?.ids ?? new SeqIdGen();
-  const gateway = new InMemorySheetsGateway(
+  const gateway = opts?.gateway ?? new InMemorySheetsGateway(
     opts?.snapshots ?? {
       'fixture-template-a': loadSnapshot('template-a'),
       'fixture-template-b': loadSnapshot('template-b'),

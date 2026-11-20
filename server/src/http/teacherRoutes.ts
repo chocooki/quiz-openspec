@@ -65,5 +65,33 @@ export function teacherRoutes(auth: AuthService, service: SessionService): Route
     res.json(service.reset(req.params.id));
   });
 
+  router.post('/sessions/:id/questions/:qid/reject-winner', (req, res) => {
+    res.json(service.rejectWinner(req.params.id, req.params.qid));
+  });
+
+  router.post('/sessions/:id/export', async (req, res, next) => {
+    try {
+      res.json(await service.exportToSheet(req.params.id));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/sessions/:id/restore', async (req, res, next) => {
+    try {
+      res.json(await service.restoreSheet(req.params.id));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/sessions/:id/export.csv', (req, res) => {
+    const csv = service.exportCsv(req.params.id);
+    const session = service.getTeacherView(req.params.id).session;
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.attachment(`results-${session.roomCode}-r${session.round}.csv`);
+    res.send(csv);
+  });
+
   return router;
 }

@@ -80,6 +80,47 @@ export function endSession(token: string, sessionId: string): Promise<TeacherVie
 export function resetSession(token: string, sessionId: string): Promise<TeacherView> {
   return request('POST', `/api/teacher/sessions/${enc(sessionId)}/reset`, { token });
 }
+export function rejectWinner(token: string, sessionId: string, questionId: string): Promise<TeacherView> {
+  return request('POST', `/api/teacher/sessions/${enc(sessionId)}/questions/${enc(questionId)}/reject-winner`, { token });
+}
+export function exportToSheet(token: string, sessionId: string): Promise<{ updatedCells: number }> {
+  return request('POST', `/api/teacher/sessions/${enc(sessionId)}/export`, { token });
+}
+export function restoreSheet(token: string, sessionId: string): Promise<{ updatedCells: number }> {
+  return request('POST', `/api/teacher/sessions/${enc(sessionId)}/restore`, { token });
+}
+export async function downloadCsv(token: string, sessionId: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/teacher/sessions/${enc(sessionId)}/export.csv`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK', '無法連線到伺服器');
+  }
+  if (!res.ok) {
+    let code = 'INTERNAL';
+    let message = res.statusText;
+    try {
+      const data = (await res.json()) as { error?: { code?: string; message?: string } };
+      code = data.error?.code ?? code;
+      message = data.error?.message ?? message;
+    } catch {
+      /* 本文不是 JSON */
+    }
+    throw new ApiError(res.status, code, message);
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const filename = /filename="([^"]+)"/i.exec(disposition)?.[1] ?? 'results.csv';
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 
 // ---------- 公開 ----------
 export function getPublicInfo(roomCode: string): Promise<PublicSessionInfo> {

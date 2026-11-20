@@ -4,6 +4,7 @@ import {
   projectTeacherView,
   projectTeamView,
   questionInfo,
+  buildCsvRows,
   type SessionAggregate,
 } from '../../src/domain/projections.js';
 
@@ -31,6 +32,18 @@ function makeAgg(onlineIds: string[]): SessionAggregate {
 }
 
 describe('projections', () => {
+  it('UT-PROJ-09 題組送出展開為每個子題 CSV 列', () => {
+    const agg = makeAgg([]);
+    agg.questions = [question('q_csv', 1, true, 2)];
+    agg.submissions = [{
+      id: 'sub_csv', sessionId: 'ses_1', questionId: 'q_csv', teamId: 'team_A', memberId: 'mem_A1',
+      answers: ['A', 'B'], serverTime: 10, seq: 1, status: 'active', orderKey: 1, withdrawnAt: null,
+    }];
+    expect(buildCsvRows(agg).map((row) => [row.questionNumber, row.subNo, row.answer])).toEqual([
+      [1, 1, 'A'], [1, 2, 'B'],
+    ]);
+  });
+
   it('UT-PROJ-10 onlineMemberIds 只有 A1 → TeacherView 中 A1 online=true，其他 false', () => {
     const view = projectTeacherView(makeAgg(['mem_A1']), NOW);
     const online = view.teams.flatMap((t) => t.members.map((m) => [m.id, m.online]));

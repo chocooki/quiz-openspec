@@ -21,13 +21,14 @@ import {
   type TeamView,
   type Draft,
   type Submission,
+  type CellWrite,
 } from '@quiz/shared';
 import type { Repo } from '../db/repo.js';
 import { assertPhase, nextPhase } from '../domain/phase.js';
 import { projectTeacherView, projectTeamView, type SessionAggregate } from '../domain/projections.js';
 import { nextOrderKey } from '../domain/settlement.js';
 import { sortFairCandidates, assignOrderKeys } from '../domain/settlement.js';
-import { teamScores } from '../domain/ranking.js';
+import { orderSubmissions, teamScores, winnerOf } from '../domain/ranking.js';
 import type { Clock } from '../ports/clock.js';
 import type { IdGen } from '../ports/ids.js';
 import type { Scheduler } from '../ports/scheduler.js';
@@ -35,6 +36,9 @@ import type { SheetsGateway } from '../ports/sheetsGateway.js';
 import type { Broadcaster } from '../realtime/broadcaster.js';
 import { parseSpreadsheetInput } from '../sheets/a1.js';
 import { parseGuidedNotes, summarize } from '../sheets/parser.js';
+import { buildExportWrites, buildRestoreWrites } from '../sheets/exporter.js';
+import { buildResultsCsv } from '../export/csv.js';
+import { buildCsvRows } from '../domain/projections.js';
 import { validateAnswers } from '@quiz/shared';
 
 // TECH_SPEC §7.9。001 實作：createSession、getCurrentSession、getTeacherView、updateSettings、
@@ -268,6 +272,60 @@ export class SessionService {
     this.deps.scheduler.cancelAll();
     broadcaster.publish(sessionId);
     return this.getTeacherView(sessionId);
+  }
+
+  rejectWinner(sessionId: string, questionId: string): TeacherView {
+    const { repo, broadcaster } = this.deps;
+    const session = this.requireSession(sessionId);
+    assertPhase(session.phase, 'rejectWinner');
+    let hasReplacement = false;
+    repo.transaction(() => {
+      const question = this.findQuestion(sessionId, questionId);
+      const submissions = repo.listSubmissionsByQuestion(question.id);
+      const winner = winnerOf(submissions);
+      if (!winner) throw new AppError('NO_WINNER');
+
+      repo.updateSubmission(winner.id, { status: 'rejected' });
+      const replacement = orderSubmissions(submissions)
+        .find((submission) => submission.id !== winner.id && submission.status === 'active' && submission.orderKey !== null);
+      hasReplacement = replacement !== undefined;
+    });
+    if (!hasReplacement) throw new AppError('NO_WINNER');
+    broadcaster.publish(sessionId);
+    return this.getTeacherView(sessionId);
+  }
+
+  async exportToSheet(sessionId: string): Promise<{ updatedCells: number; writes: CellWrite[] }> {
+    const { sheets } = this.deps;
+    const session = this.requireSession(sessionId);
+    assertPhase(session.phase, 'export');
+    if (!session.spreadsheetId) throw new AppError('SHEETS_NOT_FOUND');
+    const aggregate = this.loadAggregate(sessionId);
+    const winners = new Map(
+      aggregate.questions.map((question) => {
+        const winner = winnerOf(aggregate.submissions.filter((submission) => submission.questionId === question.id));
+        return [question.id, winner] as const;
+      }).filter((entry): entry is readonly [string, Submission] => entry[1] !== null),
+    );
+    const writes = buildExportWrites(aggregate.slots, aggregate.questions, winners);
+    await sheets.writeCells(session.spreadsheetId, writes);
+    return { updatedCells: writes.length, writes };
+  }
+
+  async restoreSheet(sessionId: string): Promise<{ updatedCells: number }> {
+    const { sheets } = this.deps;
+    const session = this.requireSession(sessionId);
+    assertPhase(session.phase, 'restore');
+    if (!session.spreadsheetId) throw new AppError('SHEETS_NOT_FOUND');
+    const writes = buildRestoreWrites(this.loadAggregate(sessionId).slots);
+    await sheets.writeCells(session.spreadsheetId, writes);
+    return { updatedCells: writes.length };
+  }
+
+  exportCsv(sessionId: string): string {
+    const session = this.requireSession(sessionId);
+    assertPhase(session.phase, 'csv');
+    return buildResultsCsv(buildCsvRows(this.loadAggregate(sessionId)));
   }
 
   // ---------- 學生 ----------

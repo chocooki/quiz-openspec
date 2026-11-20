@@ -6,7 +6,7 @@ NCU SE6005 2026 軟體工程期末專題。老師匯入 Google Sheets 學習單�
 
 ## 功能清單
 
-目前完成 **001-session-and-join**、**002-guided-notes-import**、**003-live-quiz**（TECH_SPEC §14.1 第 1～3 列）。
+目前完成 **001-session-and-join**、**002-guided-notes-import**、**003-live-quiz**、**004-results-export**（TECH_SPEC §14.1 第 1～4 列）。
 
 001 活動與加入：
 
@@ -36,7 +36,13 @@ NCU SE6005 2026 軟體工程期末專題。老師匯入 Google Sheets 學習單�
 - [x] 老師端即時查看各題各組送出狀態、順位、得主與公平視窗
 - [x] 服務重啟與學生重新整理後恢復最新搶答狀態
 
-尚未完成（後續 change）：結果／判錯／寫回／CSV（004）。
+004 結果與匯出：
+
+- [x] ENDED 後老師查看各題得主、答案、順位與各組分數
+- [x] 老師可人工判錯，系統依下一順位遞補得主並同步學生結果
+- [x] 將最終得主答案依匯入時動態定位寫回 fake／Google Sheets
+- [x] 還原匯入前保存的原始試算表內容
+- [x] 下載含 BOM、CRLF 與公式注入防護的 UTF-8 CSV
 
 ## Guided Notes 格式（PRD §9）
 
@@ -101,6 +107,7 @@ npm run dev
 
 - 老師：首頁「我是老師」→ 輸入 `.env` 的 `TEACHER_PASSWORD` → 建立活動 → 在「匯入 Guided Notes」輸入試算表網址或範例 ID → 匯入
 - 學生：首頁「我是學生」→ 輸入房間碼 → 選組 → 填暱稱 → 加入（每位學生請用不同的瀏覽器設定檔或無痕視窗，因為 token 存在 localStorage）
+- 活動結束後，老師可在結果頁判錯、寫回／還原試算表，或下載 CSV；fake 模式可用開發 API 查看目前試算表內容。
 
 ### fake 模式範例 ID（`SHEETS_MODE=fake`，預設）
 
@@ -157,6 +164,7 @@ npm start
 | `npm run test:e2e` | 以 `SHEETS_MODE=fake`、`DB_PATH=:memory:`、port 3100 自動建置並啟動 server，再執行 Playwright；截圖存在 `e2e/artifacts/<ID>.png` |
 | `npm run test:e2e -- -g "E2E-03"` | 只執行指定的 E2E 案例 |
 | `npm run test:e2e -- -g "E2E-0[4-9]|E2E-1[01]"` | 執行 003 即時搶答 E2E-04～E2E-11，並保留對應截圖 |
+| `npm run test:e2e -- -g "E2E-1[2-7]"` | 執行 004 結果、判錯、寫回、還原、CSV 與 reset E2E-12～E2E-17 |
 | `npm run lint` | ESLint ＋ 四個 workspace 的 `tsc --noEmit` |
 
 ```bash

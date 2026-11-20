@@ -1,10 +1,10 @@
 import { AppError, type GridRange, type SheetData, type SheetSnapshot } from '@quiz/shared';
 import type { sheets_v4 } from 'googleapis';
 import type { SheetsGateway } from '../ports/sheetsGateway.js';
-import { quoteSheet } from './a1.js';
+import { quoteSheet, rangeA1 } from './a1.js';
+import type { CellWrite } from '@quiz/shared';
 
 // TECH_SPEC §7.4（design D3）：以注入的 sheets_v4.Sheets client 讀取試算表。
-// writeCells 屬於 004，本次為佔位。
 
 /** 'A'→0、'H'→7 */
 function lettersToCol(letters: string): number {
@@ -90,8 +90,21 @@ export function createGoogleGateway(client: sheets_v4.Sheets): SheetsGateway {
         throw mapGoogleError(err);
       }
     },
-    async writeCells() {
-      throw new AppError('SHEETS_ERROR');
+    async writeCells(spreadsheetId: string, writes: CellWrite[]) {
+      try {
+        await client.spreadsheets.values.batchUpdate({
+          spreadsheetId,
+          requestBody: {
+            valueInputOption: 'RAW',
+            data: writes.map((write) => ({
+              range: rangeA1(write.sheetTitle, write.a1),
+              values: [[write.value]],
+            })),
+          },
+        });
+      } catch (err) {
+        throw mapGoogleError(err);
+      }
     },
   };
 }

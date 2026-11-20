@@ -292,6 +292,34 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .answer-fields label { display: flex; align-items: center; gap: 10px; }
 .answer-fields label > span { width: 36px; flex: none; text-align: right; color: var(--color-text-muted); }
 .answer-meta { color: var(--color-text-muted); font-size: 13px; }
+.answer-card.is-rejected input { text-decoration: line-through; }
+.rejected-message { padding: 10px 14px; border-radius: 10px; background: var(--color-danger-soft); color: var(--color-danger-text); font-weight: 700; }
+.results-card, .export-card { display: flex; flex-direction: column; gap: 16px; }
+.score-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.score-card { display: flex; flex-direction: column; gap: 4px; min-width: 150px; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; }
+.score-card span { font: 700 32px var(--font-mono); }
+.score-card-top { color: #fff; background: var(--color-inverse); border-color: var(--color-inverse); }
+.results-table-scroll { overflow-x: auto; }
+.results-table-grid { width: 100%; min-width: 860px; border-collapse: collapse; }
+.results-table-grid th, .results-table-grid td { padding: 12px 10px; border-top: 1px solid var(--color-divider); text-align: left; vertical-align: top; }
+.results-table-grid small { display: block; color: var(--color-text-muted); }
+.results-table-grid td > span { display: block; }
+.winner-label { color: var(--color-winner); font-weight: 700; }
+.rejected-text { color: var(--color-danger-text); text-decoration: line-through; }
+.btn-reject { color: var(--color-danger); border-color: var(--color-danger); background: var(--color-surface); }
+.results-note { color: var(--color-text-muted); font-size: 13px; }
+.export-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.success-message { padding: 10px 14px; border-radius: 10px; background: var(--color-primary-soft); color: var(--color-primary-strong); font-weight: 700; }
+.student-results { display: flex; flex-direction: column; gap: 14px; }
+.student-score-card { padding: 24px; border-radius: 16px; color: #fff; background: var(--color-inverse); }
+.student-score-card p { color: rgba(255, 255, 255, .8); }
+.student-score-card h2 { margin-top: 4px; }
+.student-score-card > strong { display: block; margin-top: 12px; font: 700 40px var(--font-mono); }
+.student-result-card { display: flex; flex-direction: column; gap: 14px; }
+.student-winner { display: flex; flex-direction: column; gap: 6px; padding: 14px; background: var(--color-bg); }
+.student-winner.is-winner { background: var(--color-winner-soft); }
+.student-winner strong { font-size: 16px; }
+.student-ranking { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 
 /* ---------- 匯入卡（§4.3、設計稿 E3、T2、E4） ---------- */
 .import-card { display: flex; flex-direction: column; gap: 16px; }
