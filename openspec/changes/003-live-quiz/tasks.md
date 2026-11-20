@@ -13,11 +13,11 @@
 
 ## 3. service 與 recover
 
-- [ ] 3.1 在 `SessionService` 實作 start、end、reset，包含 end 依 `(windowEndsAt, number)` 結算所有視窗並取消排程，撰寫 service 測試。（UT-SVC-PHASE-01、UT-SVC-PHASE-02、UT-SVC-PHASE-03、UT-SVC-PHASE-04、UT-SVC-PHASE-05）
-- [ ] 3.2 實作 updateDraft 與 submit 的單一同步交易；transaction commit 成功後才建立 fair/open 排程；完成答案驗證、草稿清除與 speed／fair 四分支行為，並測試截止瞬間送出仍列入候選。（UT-SVC-DRAFT-01、UT-SVC-DRAFT-02、UT-SVC-DRAFT-03、UT-SVC-DRAFT-04、UT-SVC-DRAFT-05、UT-SVC-DRAFT-06、UT-SVC-SUB-01、UT-SVC-SUB-02、UT-SVC-SUB-03、UT-SVC-SUB-04、UT-SVC-SUB-05、UT-SVC-SUB-06、UT-SVC-SUB-07、UT-SVC-SUB-08、UT-SVC-SUB-09、UT-SVC-SUB-10）
-- [ ] 3.3 實作 settleWindow 與公平模式排程，所有自動到期與 end 結算均依 `(windowEndsAt, question.number)`，使用結算當下分數並保持冪等；撰寫不同截止時間、同截止時間不同題號、截止邊界及重複結算測試。（UT-SVC-FAIR-01、UT-SVC-FAIR-02、UT-SVC-FAIR-03、UT-SVC-FAIR-04、UT-SVC-FAIR-05、UT-SVC-FAIR-06、UT-SVC-FAIR-07、UT-SVC-FAIR-08、UT-SVC-FAIR-09、UT-SVC-FAIR-10）
-- [ ] 3.4 實作 withdraw 的十秒期限、候選清空回 open、遞補與重送，撰寫 service 測試。（UT-SVC-WD-01、UT-SVC-WD-02、UT-SVC-WD-03、UT-SVC-WD-04、UT-SVC-WD-05、UT-SVC-WD-06）
-- [ ] 3.5 新增 `boot/recover.ts` 薄包裝，在 `index.ts` 啟動前呼叫，並於 `SessionService.recover()` 恢復／結算 window、清空 online，撰寫 service 測試。（UT-SVC-RECOVER-01、UT-SVC-RECOVER-02、UT-SVC-RECOVER-03）
+- [x] 3.1 在 `SessionService` 實作 start、end、reset，包含 end 依 `(windowEndsAt, number)` 結算所有視窗並取消排程，撰寫 service 測試。（UT-SVC-PHASE-01、UT-SVC-PHASE-02、UT-SVC-PHASE-03、UT-SVC-PHASE-04、UT-SVC-PHASE-05）
+- [x] 3.2 實作 updateDraft 與 submit 的單一同步交易；transaction commit 成功後才建立 fair/open 排程；完成答案驗證、草稿清除與 speed／fair 四分支行為，並測試截止瞬間送出仍列入候選。（UT-SVC-DRAFT-01、UT-SVC-DRAFT-02、UT-SVC-DRAFT-03、UT-SVC-DRAFT-04、UT-SVC-DRAFT-05、UT-SVC-DRAFT-06、UT-SVC-SUB-01、UT-SVC-SUB-02、UT-SVC-SUB-03、UT-SVC-SUB-04、UT-SVC-SUB-05、UT-SVC-SUB-06、UT-SVC-SUB-07、UT-SVC-SUB-08、UT-SVC-SUB-09、UT-SVC-SUB-10）
+- [x] 3.3 實作 settleWindow 與公平模式排程，所有自動到期與 end 結算均依 `(windowEndsAt, question.number)`，使用結算當下分數並保持冪等；撰寫不同截止時間、同截止時間不同題號、截止邊界及重複結算測試。（UT-SVC-FAIR-01、UT-SVC-FAIR-02、UT-SVC-FAIR-03、UT-SVC-FAIR-04、UT-SVC-FAIR-05、UT-SVC-FAIR-06、UT-SVC-FAIR-07、UT-SVC-FAIR-08、UT-SVC-FAIR-09、UT-SVC-FAIR-10）
+- [x] 3.4 實作 withdraw 的十秒期限、候選清空回 open、遞補與重送，撰寫 service 測試。（UT-SVC-WD-01、UT-SVC-WD-02、UT-SVC-WD-03、UT-SVC-WD-04、UT-SVC-WD-05、UT-SVC-WD-06）
+- [x] 3.5 新增 `boot/recover.ts` 薄包裝，在 `index.ts` 啟動前呼叫，並於 `SessionService.recover()` 恢復／結算 window、清空 online，撰寫 service 測試。（UT-SVC-RECOVER-01、UT-SVC-RECOVER-02、UT-SVC-RECOVER-03）
 
 ## 4. HTTP 與 realtime
 

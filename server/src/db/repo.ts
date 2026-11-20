@@ -29,6 +29,7 @@ export interface Repo {
   getSession(id: string): Session | null;
   getSessionByRoomCode(code: string): Session | null;
   getLatestSession(): Session | null;
+  listSessionsByPhase(phase: Phase): Session[];
   roomCodeExists(code: string): boolean;
   updateSession(id: string, patch: SessionPatch): void;
   getImportSummary(sessionId: string): ImportSummary | null;
@@ -219,6 +220,9 @@ export function createRepo(db: Db): Repo {
     getLatestSession() {
       const r = get('SELECT * FROM sessions ORDER BY created_at DESC, rowid DESC LIMIT 1');
       return r ? toSession(r) : null;
+    },
+    listSessionsByPhase(phase) {
+      return all('SELECT * FROM sessions WHERE phase = $phase ORDER BY created_at, rowid', { $phase: phase }).map(toSession);
     },
     roomCodeExists(code) {
       return get('SELECT 1 AS found FROM sessions WHERE room_code = $code', { $code: code }) !== undefined;

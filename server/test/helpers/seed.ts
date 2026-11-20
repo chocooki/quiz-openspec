@@ -38,7 +38,7 @@ export async function seedRunning(
       test.service.join(view.session.roomCode, { teamId: team.id, nickname: `M${team.index}${i}` });
     }
   }
-  test.repo.updateSession(sessionId, { phase: 'RUNNING' });
+  test.service.start(sessionId);
 
   const session = test.repo.getSession(sessionId);
   if (!session) throw new Error('seedRunning session disappeared');
