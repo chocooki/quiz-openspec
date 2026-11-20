@@ -71,6 +71,15 @@ export function importSheet(
 ): Promise<{ view: TeacherView; summary: ImportSummary }> {
   return request('POST', `/api/teacher/sessions/${enc(sessionId)}/import`, { token, body: { spreadsheet } });
 }
+export function startSession(token: string, sessionId: string): Promise<TeacherView> {
+  return request('POST', `/api/teacher/sessions/${enc(sessionId)}/start`, { token });
+}
+export function endSession(token: string, sessionId: string): Promise<TeacherView> {
+  return request('POST', `/api/teacher/sessions/${enc(sessionId)}/end`, { token });
+}
+export function resetSession(token: string, sessionId: string): Promise<TeacherView> {
+  return request('POST', `/api/teacher/sessions/${enc(sessionId)}/reset`, { token });
+}
 
 // ---------- 公開 ----------
 export function getPublicInfo(roomCode: string): Promise<PublicSessionInfo> {
@@ -86,4 +95,13 @@ export function joinSession(
 // ---------- 學生 ----------
 export function getPlayState(token: string): Promise<PlayState> {
   return request('GET', '/api/play/state', { token });
+}
+export function updateDraft(token: string, questionId: string, answers: string[]): Promise<void> {
+  return request('PUT', `/api/play/drafts/${enc(questionId)}`, { token, body: { answers } });
+}
+export function submitAnswers(token: string, questionId: string, answers: string[]): Promise<{ submissionId: string; serverTime: number; withdrawableUntil: number }> {
+  return request('POST', '/api/play/submissions', { token, body: { questionId, answers } });
+}
+export function withdrawSubmission(token: string, submissionId: string): Promise<void> {
+  return request('POST', `/api/play/submissions/${enc(submissionId)}/withdraw`, { token });
 }

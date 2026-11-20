@@ -27,9 +27,9 @@
 
 ## 5. 前端
 
-- [ ] 5.1 新增 `format.ts` 與 `useServerClock.ts`，以 Asia/Taipei 格式化時間並以 serverNow 校正倒數，撰寫單元測試。（UT-UI-FMT-01、UT-UI-FMT-02、UT-UI-CLOCK-01）
-- [ ] 5.2 擴充 `api.ts`、`useTeacher.ts` 與 TeacherDashboard，新增 ControlBar、start/end/reset、RUNNING StatusGrid 與 CSS，撰寫元件測試。（UT-UI-CTRL-01、UT-UI-GRID-01、UT-UI-GRID-02）
-- [ ] 5.3 擴充 `usePlay.ts` 的本地草稿、300ms debounce、1 秒快照保護、submit、withdraw；新增 AnswerCard 與 READY／RUNNING／ENDED 過渡畫面，撰寫元件測試。（UT-UI-CARD-01、UT-UI-CARD-02、UT-UI-CARD-03、UT-UI-CARD-04、UT-UI-CARD-05）
+- [x] 5.1 新增 `format.ts` 與 `useServerClock.ts`，以 Asia/Taipei 格式化時間並以 serverNow 校正倒數，撰寫單元測試。（UT-UI-FMT-01、UT-UI-FMT-02、UT-UI-CLOCK-01）
+- [x] 5.2 擴充 `api.ts`、`useTeacher.ts` 與 TeacherDashboard，新增 ControlBar、start/end/reset、RUNNING StatusGrid 與 CSS，撰寫元件測試。（UT-UI-CTRL-01、UT-UI-GRID-01、UT-UI-GRID-02）
+- [x] 5.3 擴充 `usePlay.ts` 的本地草稿、300ms debounce、1 秒快照保護、submit、withdraw；新增 AnswerCard 與 READY／RUNNING／ENDED 過渡畫面，撰寫元件測試。（UT-UI-CARD-01、UT-UI-CARD-02、UT-UI-CARD-03、UT-UI-CARD-04、UT-UI-CARD-05）
 
 ## 6. 整合與 E2E 測試
 
