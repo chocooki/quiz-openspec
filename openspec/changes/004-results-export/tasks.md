@@ -34,19 +34,19 @@
 
 ## 4. 整合測試、E2E 與最終驗證
 
-- [ ] 4.1 新增／更新整合測試 `IT-FLOW-01`：登入→建立→匯入 A→加入→送出→結束→查詢→匯出→驗證 fake sheet 與 CSV，並確保所有步驟狀態碼正確（IT-FLOW-01）
-- [ ] 4.2 新增 CSV HTTP 整合測試，驗證 `Content-Type`、`Content-Disposition` 的房間碼與 round（IT-CSV-01）
-- [ ] 4.3 新增學生資訊隔離整合回歸，驗證老師 end 後其他組收到含答案的 `team:state.results`（IT-VIS-02）
-- [ ] 4.4 撰寫 `E2E-12`，每個 spec 自行準備完成一輪所需 session／匯入／加入／送出／結束，驗證學生與老師 ENDED 畫面（E2E-12）
-- [ ] 4.5 撰寫 `E2E-13`，獨立準備第 3 題得主與第二名，驗證判錯後遞補及學生結果同步（E2E-13）
-- [ ] 4.6 撰寫 `E2E-14`，獨立準備 fixture A 的得主並驗證 fake sheet 前綴、答案與未變儲存格（E2E-14）
-- [ ] 4.7 撰寫 `E2E-15`，獨立寫回後按還原並驗證 fake sheet 與 fixture 完全相同（E2E-15）
-- [ ] 4.8 撰寫 `E2E-16`，下載 CSV 並驗證 BOM、列數、headers 與結果內容（E2E-16）
-- [ ] 4.9 撰寫 `E2E-17`，驗證 ENDED reset 回 READY、學生送出狀態清空且組別保留（E2E-17）
-- [ ] 4.10 執行單案例與完整 E2E：至少驗證 `npm run test:e2e -- -g "E2E-12"` 到 `"E2E-17"` 可個別通過，並執行完整 `npm run test:e2e`（E2E-12～E2E-17）
-- [ ] 4.11 執行 `npm test`、`npm run test:coverage`、`npm run lint` 並全部通過；確認覆蓋率與既有 001～003 測試無回歸（全部 004 UT、IT 與最終回歸）
-- [ ] 4.12 更新 `README.md`「功能清單」加入人工判錯、試算表寫回／還原、CSV 匯出；更新「如何執行」與結果匯出說明（無測試 ID）
-- [ ] 4.13 完成人工驗收 MA-03～MA-08 的可用性與文件一致性檢查；有真實 Google 帳號操作項目時記錄於 `docs/manual-test.md`（MA-03～MA-08）
+- [x] 4.1 新增／更新整合測試 `IT-FLOW-01`：登入→建立→匯入 A→加入→送出→結束→查詢→匯出→驗證 fake sheet 與 CSV，並確保所有步驟狀態碼正確（IT-FLOW-01）
+- [x] 4.2 新增 CSV HTTP 整合測試，驗證 `Content-Type`、`Content-Disposition` 的房間碼與 round（IT-CSV-01）
+- [x] 4.3 新增學生資訊隔離整合回歸，驗證老師 end 後其他組收到含答案的 `team:state.results`（IT-VIS-02）
+- [x] 4.4 撰寫 `E2E-12`，每個 spec 自行準備完成一輪所需 session／匯入／加入／送出／結束，驗證學生與老師 ENDED 畫面（E2E-12）
+- [x] 4.5 撰寫 `E2E-13`，獨立準備第 3 題得主與第二名，驗證判錯後遞補及學生結果同步（E2E-13）
+- [x] 4.6 撰寫 `E2E-14`，獨立準備 fixture A 的得主並驗證 fake sheet 前綴、答案與未變儲存格（E2E-14）
+- [x] 4.7 撰寫 `E2E-15`，獨立寫回後按還原並驗證 fake sheet 與 fixture 完全相同（E2E-15）
+- [x] 4.8 撰寫 `E2E-16`，下載 CSV 並驗證 BOM、列數、headers 與結果內容（E2E-16）
+- [x] 4.9 撰寫 `E2E-17`，驗證 ENDED reset 回 READY、學生送出狀態清空且組別保留（E2E-17）
+- [x] 4.10 執行單案例與完整 E2E：至少驗證 `npm run test:e2e -- -g "E2E-12"` 到 `"E2E-17"` 可個別通過，並執行完整 `npm run test:e2e`（E2E-12～E2E-17）
+- [x] 4.11 執行 `npm test`、`npm run test:coverage`、`npm run lint` 並全部通過；確認覆蓋率與既有 001～003 測試無回歸（全部 004 UT、IT 與最終回歸）
+- [x] 4.12 更新 `README.md`「功能清單」加入人工判錯、試算表寫回／還原、CSV 匯出；更新「如何執行」與結果匯出說明（無測試 ID）
+- [x] 4.13 完成人工驗收 MA-03～MA-08 的可用性與文件一致性檢查；有真實 Google 帳號操作項目時記錄於 `docs/manual-test.md`（MA-03～MA-08）
 
 ## Workflow follow-up
 

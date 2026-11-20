@@ -67,6 +67,7 @@ export function createFakeGateway(dir: string): FakeSheetsGateway {
         while (sheet.values.length <= row) sheet.values.push([]);
         while (sheet.values[row].length <= column) sheet.values[row].push('');
         sheet.values[row][column] = write.value;
+        while (sheet.values[row].at(-1) === '') sheet.values[row].pop();
       }
       memory.set(spreadsheetId, clone(snapshot));
       const outputDir = path.resolve(process.cwd(), 'data', 'fake-sheets');
