@@ -3,12 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FakeClock } from '../helpers/fakeClock.js';
+import { systemClock } from '../../src/ports/clock.js';
 import { startTestServer, until, waitFor } from './helpers.js';
 
 async function setup(
-  options: { fairnessMode?: 'speed' | 'fair'; teamCount?: number } = {},
+  options: { fairnessMode?: 'speed' | 'fair'; teamCount?: number; realTime?: boolean } = {},
 ) {
-  const server = await startTestServer();
+  const server = await startTestServer(options.realTime ? { clock: systemClock } : undefined);
   const teacherToken = await server.loginTeacher();
   const created = await server.request
     .post('/api/teacher/sessions')
@@ -233,6 +234,58 @@ describe('live quiz HTTP and realtime integration', () => {
       }
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('IT-PERF-01 40 位學生連續送出時教師更新 p95 小於 500ms', async () => {
+    const { server, sessionId, teacherToken, teams, members: initialMembers } = await setup({ teamCount: 20, realTime: true });
+    try {
+      const stateBeforeStart = await server.request.get(`/api/teacher/sessions/${sessionId}`)
+        .set('Authorization', `Bearer ${teacherToken}`).expect(200);
+      const roomCode = stateBeforeStart.body.session.roomCode as string;
+      const submissions: { token: string; questionOffset: number }[] = initialMembers.map((member, index) => ({
+        token: member.token, questionOffset: index % 2,
+      }));
+      for (const [teamIndex, team] of teams.entries()) {
+        const joined = await server.request
+          .post(`/api/public/sessions/${roomCode}/join`)
+          .send({ teamId: team.id, nickname: `Perf${teamIndex + 1}x2` })
+          .expect(201);
+        submissions.push({ token: joined.body.token, questionOffset: (teamIndex + 1) % 2 });
+      }
+      await server.request.post(`/api/teacher/sessions/${sessionId}/start`)
+        .set('Authorization', `Bearer ${teacherToken}`).expect(200);
+      const state = await server.request.get(`/api/teacher/sessions/${sessionId}`)
+        .set('Authorization', `Bearer ${teacherToken}`).expect(200);
+      const questionId = state.body.questions.find((question: { isGroup: boolean }) => !question.isGroup).id as string;
+      const teacherSocket = server.connect({ token: teacherToken, sessionId });
+      await waitFor(teacherSocket, 'connect');
+      const latencies: number[] = [];
+      const receivedIds = new Set<string>();
+      const batchStartedAt = Date.now();
+      teacherSocket.on('teacher:state', (payload: { cells?: { submission?: { id: string } | null }[] }) => {
+        for (const cell of payload.cells ?? []) {
+          const id = cell.submission?.id;
+          if (id && !receivedIds.has(id)) {
+            receivedIds.add(id);
+            latencies.push(Date.now() - batchStartedAt);
+          }
+        }
+      });
+      const secondQuestionId = state.body.questions.find((question: { id: string; isGroup: boolean }) => !question.isGroup && question.id !== questionId).id as string;
+      await Promise.all(submissions.map(async (member, index) => {
+        const q = member.questionOffset === 0 ? questionId : secondQuestionId;
+        const request = server.request.post('/api/play/submissions')
+          .set('Authorization', `Bearer ${member.token}`)
+          .send({ questionId: q, answers: [`perf-${index}`] });
+        const response = await request;
+        expect(response.status).toBe(201);
+      }));
+      await until(() => latencies.length >= 40);
+      latencies.sort((a, b) => a - b);
+      expect(latencies[Math.ceil(latencies.length * 0.95) - 1]).toBeLessThan(500);
+    } finally {
+      await server.close();
     }
   });
 });

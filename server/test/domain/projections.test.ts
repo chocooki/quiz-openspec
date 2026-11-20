@@ -185,7 +185,20 @@ describe('questionInfo', () => {
           ['team_A', 'rejected', false], ['team_B', 'active', true],
         ]);
       });
+
+      it('UT-PROJ-08 空題目與未知關聯仍產生完整結果投影', () => {
+        const agg = liveAgg('ENDED');
+        agg.questions.push(question('q_empty', 3, false, 1));
+        agg.submissions.push(submission('orphan', 'q_empty', 'team_missing', 'mem_missing', {
+          orderKey: 1,
+        }));
+        const results = projectTeamView(agg, 'team_A', NOW).results!;
+        const empty = results.questions.find((item) => item.questionId === 'q_empty')!;
+        expect(empty.winner).toMatchObject({ teamId: 'team_missing', teamName: '', submittedBy: '' });
+        expect(results.scores.find((item) => item.teamId === 'team_A')?.score).toBe(2);
+      });
     });
+
   });
 
   it('UT-PROJ-01 加做：TeamView.questions 只含 QuestionInfo 欄位；TeacherView 依題號並含狀態與 importSummary', () => {
@@ -210,5 +223,27 @@ describe('questionInfo', () => {
       [3, 'open', null, null],
     ]);
     expect(teacher.importSummary).toEqual(agg.importSummary);
+  });
+
+  it('UT-PROJ-08 buildResults 覆蓋得主、空結果與提交索引', () => {
+    const agg = makeAgg([]);
+    agg.session = { ...agg.session, phase: 'ENDED' };
+    agg.questions = [question('q_result', 1, false, 1), question('q_empty', 2, false, 1)];
+    agg.submissions = [{
+      id: 'sub_result', sessionId: 'ses_1', questionId: 'q_result', teamId: 'team_A', memberId: 'mem_A1',
+      answers: ['answer'], serverTime: 10, seq: 1, status: 'active', orderKey: 1, withdrawnAt: null,
+    }, {
+      id: 'sub_result_b', sessionId: 'ses_1', questionId: 'q_result', teamId: 'team_B', memberId: 'mem_B1',
+      answers: ['answer-b'], serverTime: 11, seq: 2, status: 'active', orderKey: 2, withdrawnAt: null,
+    }, {
+      id: 'sub_orphan', sessionId: 'ses_1', questionId: 'q_empty', teamId: 'team_missing', memberId: 'mem_missing',
+      answers: ['orphan'], serverTime: 12, seq: 3, status: 'active', orderKey: 1, withdrawnAt: null,
+    }];
+    const results = projectTeamView(agg, 'team_A', NOW).results!;
+    expect(results.questions[0].winner).toMatchObject({
+      teamId: 'team_A', teamName: '第 1 組', answers: ['answer'], submittedBy: 'A1',
+    });
+    expect(results.questions[1].winner).toMatchObject({ teamId: 'team_missing', teamName: '', submittedBy: '' });
+    expect(results.scores.map((score) => score.teamId)).toEqual(['team_A', 'team_B']);
   });
 });
