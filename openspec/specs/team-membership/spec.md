@@ -106,7 +106,7 @@
 - **THEN** 全部成功，且公開資訊中該組人數為 25
 
 ### Requirement: 以 member token 取回本組狀態（PRD E7、TECH_SPEC §7.9、§8.3）
-系統 SHALL 提供 `GET /api/play/state`（需 member token），回 200 `TeamView & { me: { id, nickname } }`。token 無效時回 401 `UNAUTHORIZED`。`TeamView.questions` 為已匯入題目的題目資訊（只含 id、題號、是否題組、子題數、子題標籤，不含題目狀態與題目敘述），尚未匯入時為空陣列；TeamView 僅含本組 members、drafts 與每題最新 submission。RUNNING 時 results 為 null 且不得包含他組作答、順位、得主或分數；只有 ENDED 時 results 非 null，並含全部組結果與分數。（補充來源：PRD FR-09、FR-10；TECH_SPEC §4、§7.8）
+系統 SHALL 提供 `GET /api/play/state`（需 member token），回 200 `TeamView & { me: { id, nickname } }`。token 無效時回 401 `UNAUTHORIZED`。`TeamView.questions` 為已匯入題目的題目資訊（只含 id、題號、是否題組、子題數、子題標籤，不含題目狀態與題目敘述），尚未匯入時為空陣列；TeamView 僅含本組 members、drafts 與每題最新 submission。RUNNING 時 results 為 null 且不得包含他組作答、順位、得主或分數；只有 ENDED 時 results 非 null，並含每題得主與排名、依分數及組序排序的分數。
 
 #### Scenario: 無效 token（UT-SVC-JOIN-06）
 - **WHEN** 以 `'bad'` 解析成員身分
@@ -127,6 +127,10 @@
 #### Scenario: ENDED 取得最終結果（UT-PROJ-06、UT-PROJ-08）
 - **WHEN** 活動結束後組員查詢或收到 TeamView
 - **THEN** results 含每題有效順位、得主與依分數及組序排序的分數
+
+#### Scenario: ENDED 結果不洩漏時序之前資料（IT-VIS-02）
+- **WHEN** 老師 end 後組別 Socket 收到 team:state
+- **THEN** results 包含最終得主答案，其他組資料僅出現在 ENDED 結果投影中
 
 ### Requirement: 加入頁（PRD §5.2 步驟 1、TECH_SPEC §10.1、§10.4、§12.2）
 `/join` SHALL 提供 `join-room`、`join-room-next`、`join-team-{index}`、`join-nickname`、`join-submit`，支援 `?room=` 預填。按下一步後查詢公開資訊並顯示各組與人數；未選組或暱稱空白時 `join-submit` 停用；成功後把 `{ token, roomCode, memberId }` 存入 localStorage 的 `quiz.member` 並導向 `/play`；失敗時顯示錯誤訊息且不導頁。
