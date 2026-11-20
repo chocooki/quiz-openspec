@@ -13,6 +13,8 @@ import { SettingsForm } from '../components/SettingsForm';
 import { TeamList } from '../components/TeamList';
 import { ControlBar } from '../components/ControlBar';
 import { StatusGrid } from '../components/StatusGrid';
+import { ResultsTable } from '../components/ResultsTable';
+import { ExportPanel } from '../components/ExportPanel';
 import { useTeacher } from '../hooks/useTeacher';
 import { clearTeacher, loadTeacher } from '../storage';
 
@@ -41,7 +43,7 @@ function ImportCard({
 
 function TeacherDashboardContent() {
   const navigate = useNavigate();
-  const { view, error, busy, loading, createSession, updateSettings, importSheet, start, end, reset } = useTeacher();
+  const { view, error, busy, loading, createSession, updateSettings, importSheet, start, end, reset, rejectWinner, exportToSheet, restoreSheet, downloadCsv } = useTeacher();
   // 匯入失敗的錯誤由匯入卡內的 error-banner 顯示，頁面上方不重複顯示
   const [importFailed, setImportFailed] = useState(false);
 
@@ -115,6 +117,10 @@ function TeacherDashboardContent() {
           {error && !importFailed && <ErrorBanner message={error.message} />}
           <ControlBar view={view} busy={busy} onStart={() => void start()} onEnd={() => void end()} onReset={() => void reset()} />
           {view.session.phase === 'RUNNING' && <StatusGrid view={view} />}
+          {view.session.phase === 'ENDED' && <>
+            <ResultsTable view={view} onReject={(questionId) => void rejectWinner(questionId)} />
+            <ExportPanel busy={busy} onExport={exportToSheet} onRestore={restoreSheet} onDownload={downloadCsv} />
+          </>}
           <div className="two-col">
             <div className="col-left">
               {showImport && <ImportCard view={view} busy={busy} onImport={handleImport} />}

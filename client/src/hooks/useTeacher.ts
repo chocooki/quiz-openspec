@@ -19,6 +19,10 @@ export function useTeacher(): {
   start(): Promise<void>;
   end(): Promise<void>;
   reset(): Promise<void>;
+  rejectWinner(questionId: string): Promise<void>;
+  exportToSheet(): Promise<number>;
+  restoreSheet(): Promise<number>;
+  downloadCsv(): Promise<void>;
 } {
   const navigate = useNavigate();
   const [view, setView] = useState<TeacherView | null>(null);
@@ -167,6 +171,59 @@ export function useTeacher(): {
   const start = useCallback(() => phaseAction(api.startSession), [phaseAction]);
   const end = useCallback(() => phaseAction(api.endSession), [phaseAction]);
   const reset = useCallback(() => phaseAction(api.resetSession), [phaseAction]);
+  const rejectWinner = useCallback(async (questionId: string) => {
+    if (!token || !view || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setView(await api.rejectWinner(token, view.session.id, questionId));
+    } catch (err) {
+      handleError(err);
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  }, [token, view, busy, handleError]);
 
-  return { view, error, busy, loading, createSession, updateSettings, importSheet, start, end, reset };
+  const exportToSheet = useCallback(async () => {
+    if (!token || !view || busy) return 0;
+    setBusy(true);
+    setError(null);
+    try {
+      return (await api.exportToSheet(token, view.session.id)).updatedCells;
+    } catch (err) {
+      handleError(err);
+      return 0;
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  }, [token, view, busy, handleError]);
+
+  const restoreSheet = useCallback(async () => {
+    if (!token || !view || busy) return 0;
+    setBusy(true);
+    setError(null);
+    try {
+      return (await api.restoreSheet(token, view.session.id)).updatedCells;
+    } catch (err) {
+      handleError(err);
+      return 0;
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  }, [token, view, busy, handleError]);
+
+  const downloadCsv = useCallback(async () => {
+    if (!token || !view || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.downloadCsv(token, view.session.id);
+    } catch (err) {
+      handleError(err);
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  }, [token, view, busy, handleError]);
+
+  return { view, error, busy, loading, createSession, updateSettings, importSheet, start, end, reset, rejectWinner, exportToSheet, restoreSheet, downloadCsv };
 }

@@ -22,15 +22,15 @@
 
 ## 3. 前端
 
-- [ ] 3.1 擴充 `client/src/api.ts` 的判錯、寫回、還原與 CSV 下載函式；下載回應沿用附件檔名，錯誤仍交由既有 `ApiError` 與 error banner 處理（UT-UI-EXP-01、IT-CSV-01）
-- [ ] 3.2 擴充 `client/src/hooks/useTeacher.ts` 的 `rejectWinner`、`exportToSheet`、`restoreSheet`、`downloadCsv`，保持 busy/error/view 更新模式（UT-UI-RES-02、UT-UI-EXP-01）
-- [ ] 3.3 新增 `ResultsTable`，顯示分數、得主、答案、排名、判錯按鈕與正確 data-testid；無得主題目顯示「無」且停用判錯（UT-UI-RES-01～UT-UI-RES-02）
-- [ ] 3.4 新增 `ExportPanel`，提供寫回、還原、CSV 按鈕及 `已寫回 n 格`／`已還原 n 格`／下載結果；撰寫元件測試（UT-UI-EXP-01）
-- [ ] 3.5 新增 `StudentResults`，顯示本組成績、逐題得主、順位與判錯／未送出文字，並掛上 `student-results`、`student-result-{qNumber}`（UT-UI-PLAY-03）
-- [ ] 3.6 補齊 `AnswerCard` 的 rejected 狀態：顯示「老師判定此答案錯誤」、停用輸入與送出、答案刪除線效果（UT-UI-CARD-06）
-- [ ] 3.7 修改 `Play` 的 ENDED 分支：隱藏 AnswerCard、顯示 StudentResults；不洩漏其他組資料，保持 ENDED `results` 投影（UT-UI-PLAY-03、IT-VIS-02）
-- [ ] 3.8 修改 `TeacherDashboard` 的 ENDED 分支：顯示分數區、ResultsTable 與 ExportPanel，不顯示名次文字，只依 `Results.scores` 排序（UT-UI-RES-01～02、UT-UI-EXP-01、E2E-12）
-- [ ] 3.9 執行前端 targeted tests 與 `tsc --noEmit -p client`，確認既有 001～003 UI 測試無回歸（UT-UI-RES-01～02、UT-UI-EXP-01、UT-UI-CARD-06、UT-UI-PLAY-03）
+- [x] 3.1 擴充 `client/src/api.ts` 的判錯、寫回、還原與 CSV 下載函式；下載回應沿用附件檔名，錯誤仍交由既有 `ApiError` 與 error banner 處理（UT-UI-EXP-01、IT-CSV-01）
+- [x] 3.2 擴充 `client/src/hooks/useTeacher.ts` 的 `rejectWinner`、`exportToSheet`、`restoreSheet`、`downloadCsv`，保持 busy/error/view 更新模式（UT-UI-RES-02、UT-UI-EXP-01）
+- [x] 3.3 新增 `ResultsTable`，顯示分數、得主、答案、排名、判錯按鈕與正確 data-testid；無得主題目顯示「無」且停用判錯（UT-UI-RES-01～UT-UI-RES-02）
+- [x] 3.4 新增 `ExportPanel`，提供寫回、還原、CSV 按鈕及 `已寫回 n 格`／`已還原 n 格`／下載結果；撰寫元件測試（UT-UI-EXP-01）
+- [x] 3.5 新增 `StudentResults`，顯示本組成績、逐題得主、順位與判錯／未送出文字，並掛上 `student-results`、`student-result-{qNumber}`（UT-UI-PLAY-03）
+- [x] 3.6 補齊 `AnswerCard` 的 rejected 狀態：顯示「老師判定此答案錯誤」、停用輸入與送出、答案刪除線效果（UT-UI-CARD-06）
+- [x] 3.7 修改 `Play` 的 ENDED 分支：隱藏 AnswerCard、顯示 StudentResults；不洩漏其他組資料，保持 ENDED `results` 投影（UT-UI-PLAY-03、IT-VIS-02）
+- [x] 3.8 修改 `TeacherDashboard` 的 ENDED 分支：顯示分數區、ResultsTable 與 ExportPanel，不顯示名次文字，只依 `Results.scores` 排序（UT-UI-RES-01～02、UT-UI-EXP-01、E2E-12）
+- [x] 3.9 執行前端 targeted tests 與 `tsc --noEmit -p client`，確認既有 001～003 UI 測試無回歸（UT-UI-RES-01～02、UT-UI-EXP-01、UT-UI-CARD-06、UT-UI-PLAY-03）
 
 ## 4. 整合測試、E2E 與最終驗證
 
