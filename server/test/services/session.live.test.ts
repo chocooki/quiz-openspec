@@ -183,7 +183,7 @@ describe('SessionService live quiz', () => {
     expect(t.scheduler.pending()).toHaveLength(1);
   });
 
-  it('UT-SVC-WD-01～06 撤回期限、權限、遞補與重送', async () => {
+  it('UT-SVC-WD-01 UT-SVC-WD-02 UT-SVC-WD-03 UT-SVC-WD-04 UT-SVC-WD-05 UT-SVC-WD-06 撤回期限、權限、遞補與重送', async () => {
     const t = await runningService();
     const questionId = t.repo.listQuestions(t.sessionId).find((question) => !question.isGroup)!.id;
     const first = t.service.submit(t.members[0].token, questionId, ['a']);
@@ -203,7 +203,7 @@ describe('SessionService live quiz', () => {
     expect(() => ended.service.withdraw(ended.members[0].token, endedSubmission.submissionId)).toThrowError(err('INVALID_PHASE'));
   });
 
-  it('UT-SVC-RECOVER-01～03 recover 結算逾期視窗、重排未到期視窗並清空 online', async () => {
+  it('UT-SVC-RECOVER-01 UT-SVC-RECOVER-02 UT-SVC-RECOVER-03 recover 結算逾期視窗、重排未到期視窗並清空 online', async () => {
     const t = await runningService({ fairnessMode: 'fair' });
     const question = t.repo.listQuestions(t.sessionId).find((candidate) => !candidate.isGroup)!;
     t.service.submit(t.members[0].token, question.id, ['a']);
