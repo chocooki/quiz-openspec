@@ -13,12 +13,12 @@
 
 ## 2. 後端 Service 與 HTTP 路由
 
-- [ ] 2.1 實作 `SessionService.rejectWinner`：驗證階段、題目與得主、將原得主設為 rejected、扣／加分並遞補下一個 active 送出，成功後依 §9.3 推播；撰寫服務測試（UT-SVC-REJ-01～UT-SVC-REJ-05）
-- [ ] 2.2 補齊判錯後匯出案例：驗證 ENDED 判錯後使用遞補者答案，不用原得主答案（UT-SVC-REJ-06）
-- [ ] 2.3 實作 `SessionService.exportToSheet` 與 `restoreSheet`，只依動態 slots 與兩個 gateway 實作建立 `CellWrite[]`，並保持階段與錯誤碼契約（UT-SVC-EXPORT-01～UT-SVC-EXPORT-03、UT-SVC-EXPORT-06）
-- [ ] 2.4 實作 `SessionService.exportCsv`，驗證 ENDED/RUNNING 階段、BOM 與送出子題列數（UT-SVC-EXPORT-04～UT-SVC-EXPORT-05）
-- [ ] 2.5 在 `server/src/http/teacherRoutes.ts` 新增四條 004 HTTP 路由，成功／錯誤回應與 teacher token 驗證符合 §8.1；撰寫或更新路由整合測試（UT-SVC-REJ-01～06、UT-SVC-EXPORT-01～06）
-- [ ] 2.6 確認 `rejectWinner` 成功後推播老師與全部組，`export`／`restore`／`csv` 不推播；維持既有 submit／withdraw 等範圍規則（IT-VIS-02、IT-FLOW-01）
+- [x] 2.1 實作 `SessionService.rejectWinner`：驗證階段、題目與得主、將原得主設為 rejected、扣／加分並遞補下一個 active 送出，成功後依 §9.3 推播；撰寫服務測試（UT-SVC-REJ-01～UT-SVC-REJ-05）
+- [x] 2.2 補齊判錯後匯出案例：驗證 ENDED 判錯後使用遞補者答案，不用原得主答案（UT-SVC-REJ-06）
+- [x] 2.3 實作 `SessionService.exportToSheet` 與 `restoreSheet`，只依動態 slots 與兩個 gateway 實作建立 `CellWrite[]`，並保持階段與錯誤碼契約（UT-SVC-EXPORT-01～UT-SVC-EXPORT-03、UT-SVC-EXPORT-06）
+- [x] 2.4 實作 `SessionService.exportCsv`，驗證 ENDED/RUNNING 階段、BOM 與送出子題列數（UT-SVC-EXPORT-04～UT-SVC-EXPORT-05）
+- [x] 2.5 在 `server/src/http/teacherRoutes.ts` 新增四條 004 HTTP 路由，成功／錯誤回應與 teacher token 驗證符合 §8.1；撰寫或更新路由整合測試（UT-SVC-REJ-01～06、UT-SVC-EXPORT-01～06）
+- [x] 2.6 確認 `rejectWinner` 成功後推播老師與全部組，`export`／`restore`／`csv` 不推播；維持既有 submit／withdraw 等範圍規則（IT-VIS-02、IT-FLOW-01）
 
 ## 3. 前端
 
