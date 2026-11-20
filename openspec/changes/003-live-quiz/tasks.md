@@ -21,9 +21,9 @@
 
 ## 4. HTTP 與 realtime
 
-- [ ] 4.1 在 `teacherRoutes.ts` 新增 start、end、reset，在 `playRoutes.ts` 新增 draft、submission、withdraw；使用既有 zod、auth、errorHandler，撰寫 HTTP phase／本文 integration 測試。（IT-PHASE-01、IT-VAL-01）
-- [ ] 4.2 依 §9.3 讓 service 使用正確 publish scope，維持 broadcaster 每次只讀一次 aggregate 與 TeamView 過濾；撰寫 visibility、同步與延遲測試。（IT-VIS-01、IT-SYNC-01、IT-RT-01）
-- [ ] 4.3 擴充 integration helper，支援真實 clock／timer 的並行與效能測試、以跨平台暫存 DB 重建 app 的 restart 測試，以及 member 重連快照測試。（IT-CONC-01、IT-RECON-01、IT-RECON-02、IT-RESTART-01、IT-PERF-01）
+- [x] 4.1 在 `teacherRoutes.ts` 新增 start、end、reset，在 `playRoutes.ts` 新增 draft、submission、withdraw；使用既有 zod、auth、errorHandler，撰寫 HTTP phase／本文 integration 測試。（IT-PHASE-01、IT-VAL-01）
+- [x] 4.2 依 §9.3 讓 service 使用正確 publish scope，維持 broadcaster 每次只讀一次 aggregate 與 TeamView 過濾；撰寫 visibility、同步與延遲測試。（IT-VIS-01、IT-SYNC-01、IT-RT-01）
+- [x] 4.3 擴充 integration helper，支援真實 clock／timer 的並行與效能測試、以跨平台暫存 DB 重建 app 的 restart 測試，以及 member 重連快照測試。（IT-CONC-01、IT-RECON-01、IT-RECON-02、IT-RESTART-01、IT-PERF-01）
 
 ## 5. 前端
 

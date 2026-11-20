@@ -5,6 +5,9 @@ import type { SheetSnapshot } from '@quiz/shared';
 import { createApp } from '../../src/app.js';
 import { openDb } from '../../src/db/db.js';
 import { createRepo } from '../../src/db/repo.js';
+import type { Clock } from '../../src/ports/clock.js';
+import type { IdGen } from '../../src/ports/ids.js';
+import { timerScheduler, type Scheduler } from '../../src/ports/scheduler.js';
 import type { FakeSheetsDev } from '../../src/sheets/fakeGateway.js';
 import { FakeClock } from '../helpers/fakeClock.js';
 import { loadSnapshot } from '../helpers/fixtures.js';
@@ -16,11 +19,21 @@ export const TEACHER_PASSWORD = 'it-pass';
 
 // TEST_SPEC §6：以 createApp 啟動真實 HTTP + Socket.IO（隨機 port），DB :memory:、FakeClock、ManualScheduler、InMemorySheetsGateway
 // 002 起 InMemorySheetsGateway 預設載入兩份 fixture；devSheets 有值時掛載 /api/dev（TECH_SPEC §8.4）
-export async function startTestServer(opts?: { snapshots?: Record<string, SheetSnapshot>; devSheets?: FakeSheetsDev }) {
-  const repo = createRepo(openDb(':memory:'));
-  const clock = new FakeClock();
-  const scheduler = new ManualScheduler(clock);
-  const ids = new SeqIdGen();
+export async function startTestServer(opts?: {
+  snapshots?: Record<string, SheetSnapshot>;
+  devSheets?: FakeSheetsDev;
+  dbPath?: string;
+  clock?: Clock;
+  scheduler?: Scheduler;
+  ids?: IdGen;
+  recover?: boolean;
+}) {
+  const db = openDb(opts?.dbPath ?? ':memory:');
+  const repo = createRepo(db);
+  const clock = opts?.clock ?? new FakeClock();
+  const scheduler = opts?.scheduler
+    ?? (clock instanceof FakeClock ? new ManualScheduler(clock) : timerScheduler(clock));
+  const ids = opts?.ids ?? new SeqIdGen();
   const gateway = new InMemorySheetsGateway(
     opts?.snapshots ?? {
       'fixture-template-a': loadSnapshot('template-a'),
@@ -31,13 +44,14 @@ export async function startTestServer(opts?: { snapshots?: Record<string, SheetS
     repo, clock, scheduler, ids, sheets: gateway, teacherPassword: TEACHER_PASSWORD,
     ...(opts?.devSheets ? { devSheets: opts.devSheets } : {}),
   });
+  if (opts?.recover) service.recover();
   await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
   const { port } = httpServer.address() as AddressInfo;
   const url = `http://127.0.0.1:${port}`;
   const sockets: Socket[] = [];
 
   return {
-    app, httpServer, io, service, repo, clock, scheduler, ids, gateway, url,
+    app, httpServer, io, service, repo, db, clock, scheduler, ids, gateway, url,
     request: supertest(app),
 
     /** 建立 socket.io-client 連線（不自動重連；close() 時一併關閉） */
@@ -56,6 +70,7 @@ export async function startTestServer(opts?: { snapshots?: Record<string, SheetS
       for (const s of sockets) s.disconnect();
       io.close();
       await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+      db.close();
     },
   };
 }
