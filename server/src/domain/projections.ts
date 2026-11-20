@@ -15,6 +15,7 @@ import {
 } from '@quiz/shared';
 import { WITHDRAW_LIMIT_MS } from '@quiz/shared';
 import { rankSubmissions, teamScores, winnerOf } from './ranking.js';
+import type { CsvRow } from '../export/csv.js';
 
 // TECH_SPEC §7.8。002 起投影題目資訊（questionInfo）與 importSummary（design D7）；
 export interface SessionAggregate {
@@ -171,6 +172,7 @@ export function buildResults(agg: SessionAggregate): Results {
     list.push(submission);
     submissionsByQuestion.set(submission.questionId, list);
   }
+
   const scores = teamScores(agg.teams, submissionsByQuestion);
   return {
     questions,
@@ -178,4 +180,37 @@ export function buildResults(agg: SessionAggregate): Results {
       .map((team) => ({ teamId: team.id, teamName: team.name, score: scores.get(team.id) ?? 0 }))
       .sort((a, b) => b.score - a.score || (teamById.get(a.teamId)?.index ?? 0) - (teamById.get(b.teamId)?.index ?? 0)),
   };
+}
+
+export function buildCsvRows(agg: SessionAggregate): CsvRow[] {
+  const teamById = new Map(agg.teams.map((team) => [team.id, team]));
+  const memberById = new Map(agg.members.map((member) => [member.id, member]));
+  const rows: CsvRow[] = [];
+
+  for (const question of agg.questions) {
+    const rankedById = new Map(rankSubmissions(
+      agg.submissions.filter((submission) => submission.questionId === question.id),
+    ).map((submission) => [submission.id, submission]));
+    for (const submission of agg.submissions.filter((item) => item.questionId === question.id)) {
+      const ranked = rankedById.get(submission.id);
+      submission.answers.forEach((answer, index) => rows.push({
+        questionNumber: question.number,
+        subNo: index + 1,
+        teamName: teamById.get(submission.teamId)?.name ?? '',
+        submittedBy: memberById.get(submission.memberId)?.nickname ?? '',
+        answer,
+        serverTime: submission.serverTime,
+        rank: ranked?.rank ?? null,
+        status: submission.status,
+        isWinner: ranked?.isWinner ?? false,
+      }));
+    }
+  }
+
+  return rows.sort((a, b) =>
+    a.questionNumber - b.questionNumber
+    || (a.rank === null ? 1 : b.rank === null ? -1 : a.rank - b.rank)
+    || a.serverTime - b.serverTime
+    || a.subNo - b.subNo,
+  );
 }

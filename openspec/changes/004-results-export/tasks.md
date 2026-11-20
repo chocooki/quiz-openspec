@@ -4,12 +4,12 @@
 
 ## 1. 後端純函式與 Gateway
 
-- [ ] 1.1 實作 `server/src/sheets/exporter.ts` 的 `buildExportWrites` 與 `buildRestoreWrites`，並撰寫 `server/test/sheets/exporter.test.ts` 驗證題組前綴、單題、無得主與還原原始值（UT-EXP-01～UT-EXP-04）
-- [ ] 1.2 實作 `server/src/export/csv.ts` 的 `buildResultsCsv`，包含 BOM、固定表頭、`\r\n`、Asia/Taipei、RFC 4180 跳脫、公式注入防護與狀態映射，撰寫 CSV 單元測試（UT-CSV-01～UT-CSV-06）
-- [ ] 1.3 擴充 `server/src/domain/projections.ts` 的 `buildCsvRows`，驗證題組展開、打亂輸入排序、題號／rank／subNo 排序規則並涵蓋 withdrawn（UT-PROJ-09、UT-CSV-07）
-- [ ] 1.4 完成 `server/src/sheets/googleGateway.ts` 的 `writeCells`，使用 `valueInputOption='RAW'` 與動態 `rangeA1`，撥接 mock Sheets client 並驗證批次更新與錯誤對照（UT-GW-02）
-- [ ] 1.5 完成 `server/src/sheets/fakeGateway.ts` 的 `writeCells`，更新記憑 snapshot、寫入 `data/fake-sheets/${id}.json`、保留 reset 行為並撰寫測試（UT-GW-05）
-- [ ] 1.6 執行純函式與 gateway 的 targeted tests，確認 `exporter.ts`、`export/**` 覆蓋率門檻可達且沒有破壞既有 gateway parser 行為（UT-EXP-01～04、UT-CSV-01～07、UT-GW-02、UT-GW-05、UT-PROJ-09）
+- [x] 1.1 實作 `server/src/sheets/exporter.ts` 的 `buildExportWrites` 與 `buildRestoreWrites`，並撰寫 `server/test/sheets/exporter.test.ts` 驗證題組前綴、單題、無得主與還原原始值（UT-EXP-01～UT-EXP-04）
+- [x] 1.2 實作 `server/src/export/csv.ts` 的 `buildResultsCsv`，包含 BOM、固定表頭、`\r\n`、Asia/Taipei、RFC 4180 跳脫、公式注入防護與狀態映射，撰寫 CSV 單元測試（UT-CSV-01～UT-CSV-06）
+- [x] 1.3 擴充 `server/src/domain/projections.ts` 的 `buildCsvRows`，驗證題組展開、打亂輸入排序、題號／rank／subNo 排序規則並涵蓋 withdrawn（UT-PROJ-09、UT-CSV-07）
+- [x] 1.4 完成 `server/src/sheets/googleGateway.ts` 的 `writeCells`，使用 `valueInputOption='RAW'` 與動態 `rangeA1`，撥接 mock Sheets client 並驗證批次更新與錯誤對照（UT-GW-02）
+- [x] 1.5 完成 `server/src/sheets/fakeGateway.ts` 的 `writeCells`，更新記憑 snapshot、寫入 `data/fake-sheets/${id}.json`、保留 reset 行為並撰寫測試（UT-GW-05）
+- [x] 1.6 執行純函式與 gateway 的 targeted tests，確認 `exporter.ts`、`export/**` 覆蓋率門檻可達且沒有破壞既有 gateway parser 行為（UT-EXP-01～04、UT-CSV-01～07、UT-GW-02、UT-GW-05、UT-PROJ-09）
 
 ## 2. 後端 Service 與 HTTP 路由
 

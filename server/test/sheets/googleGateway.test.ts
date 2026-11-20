@@ -7,10 +7,12 @@ import { createGoogleGateway, rangeOrigin } from '../../src/sheets/googleGateway
 function mockClient(opts: {
   get?: () => Promise<unknown>;
   batchGet?: () => Promise<unknown>;
+  batchUpdate?: () => Promise<unknown>;
 }): { client: sheets_v4.Sheets; get: ReturnType<typeof vi.fn>; batchGet: ReturnType<typeof vi.fn> } {
   const get = vi.fn(opts.get ?? (() => Promise.resolve({ data: {} })));
   const batchGet = vi.fn(opts.batchGet ?? (() => Promise.resolve({ data: {} })));
-  const client = { spreadsheets: { get, values: { batchGet } } } as unknown as sheets_v4.Sheets;
+  const batchUpdate = vi.fn(opts.batchUpdate ?? (() => Promise.resolve({ data: {} })));
+  const client = { spreadsheets: { get, values: { batchGet, batchUpdate } } } as unknown as sheets_v4.Sheets;
   return { client, get, batchGet };
 }
 
@@ -105,10 +107,23 @@ describe('googleGateway', () => {
     );
   });
 
-  it('UT-GW-03 補充：writeCells 尚未實作（004）→ SHEETS_ERROR', async () => {
+  it('UT-GW-02 writeCells 使用 RAW 與動態 rangeA1 批次更新', async () => {
     const { client } = mockClient({});
+    const batchUpdate = (client.spreadsheets.values.batchUpdate as ReturnType<typeof vi.fn>);
+    await createGoogleGateway(client).writeCells('x', [{ sheetTitle: '學習單', a1: 'G5', value: '答案' }]);
+    expect(batchUpdate).toHaveBeenCalledWith({
+      spreadsheetId: 'x',
+      requestBody: {
+        valueInputOption: 'RAW',
+        data: [{ range: "'學習單'!G5", values: [['答案']] }],
+      },
+    });
+  });
+
+  it('UT-GW-02 writeCells 對照 Google 錯誤', async () => {
+    const { client } = mockClient({ batchUpdate: () => Promise.reject({ response: { status: 403 } }) });
     await expect(createGoogleGateway(client).writeCells('x', [])).rejects.toEqual(
-      expect.objectContaining({ code: 'SHEETS_ERROR' }),
+      expect.objectContaining({ code: 'SHEETS_PERMISSION_DENIED' }),
     );
     // 沒有任何工作表
     expect(await createGoogleGateway(client).fetchSnapshot('x')).toEqual({ spreadsheetId: 'x', sheets: [] });
