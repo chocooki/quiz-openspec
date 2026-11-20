@@ -16,6 +16,9 @@ export function useTeacher(): {
   createSession(input: api.SettingsInput): Promise<void>;
   updateSettings(input: api.SettingsInput): Promise<void>;
   importSheet(spreadsheet: string): Promise<ImportSummary>;
+  start(): Promise<void>;
+  end(): Promise<void>;
+  reset(): Promise<void>;
 } {
   const navigate = useNavigate();
   const [view, setView] = useState<TeacherView | null>(null);
@@ -148,5 +151,22 @@ export function useTeacher(): {
     [token, view, busy, handleError],
   );
 
-  return { view, error, busy, loading, createSession, updateSettings, importSheet };
+  const phaseAction = useCallback(async (action: (token: string, sessionId: string) => Promise<TeacherView>) => {
+    if (!token || !view || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setView(await action(token, view.session.id));
+    } catch (err) {
+      handleError(err);
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  }, [token, view, busy, handleError]);
+
+  const start = useCallback(() => phaseAction(api.startSession), [phaseAction]);
+  const end = useCallback(() => phaseAction(api.endSession), [phaseAction]);
+  const reset = useCallback(() => phaseAction(api.resetSession), [phaseAction]);
+
+  return { view, error, busy, loading, createSession, updateSettings, importSheet, start, end, reset };
 }

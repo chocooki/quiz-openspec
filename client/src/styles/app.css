@@ -185,6 +185,8 @@ a { color: inherit; text-decoration: none; }
 .controlbar-meta { font-size: 13px; color: var(--color-text-muted); }
 .controlbar-title { font-size: 20px; font-weight: 700; }
 .controlbar-desc { font-size: 13px; color: var(--color-text-muted); }
+.controlbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.controlbar-warning { color: var(--color-pending-text); font-size: 13px; margin-top: 4px; }
 
 .two-col { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .col-left { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
@@ -262,6 +264,34 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .wait-start-card svg { flex: none; width: 28px; height: 28px; }
 .wait-start-card h2 { font-size: 17px; font-weight: 700; }
 .wait-start-card p { font-size: 13px; color: rgba(255, 255, 255, 0.8); margin-top: 2px; }
+.play-hint { color: var(--color-text-muted); font-size: 13px; }
+
+/* ---------- 即時狀態表（§4.7） ---------- */
+.status-grid-card { min-width: 0; }
+.status-legend { color: var(--color-text-muted); font-size: 13px; }
+.status-grid-scroll { overflow-x: auto; }
+.status-grid-table { width: 100%; min-width: 880px; border-collapse: collapse; }
+.status-grid-table th, .status-grid-table td { padding: 12px 10px; border-top: 1px solid var(--color-divider); text-align: left; vertical-align: top; }
+.status-grid-table thead th { background: var(--color-surface-muted); font-size: 13px; white-space: nowrap; }
+.status-grid-table td { min-width: 130px; }
+.status-grid-table td > small, .status-grid-table th small { display: block; color: var(--color-text-muted); font-size: 12px; font-weight: 400; }
+.question-state, .cell-status { display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 6px; font-size: 12px; font-weight: 500; }
+.state-window, .cell-status { background: var(--color-pending-bg); color: var(--color-pending-text); }
+.state-settled { background: var(--color-disabled-bg); }
+.is-winner { background: var(--color-winner-soft); }
+.cell-status.winner { background: var(--color-winner); color: #fff; }
+.withdrawn { color: var(--color-text-subtle); }
+.status-grid-note { color: var(--color-text-muted); font-size: 13px; }
+
+/* ---------- 學生作答卡（§5.3） ---------- */
+.answer-card { display: flex; flex-direction: column; gap: 14px; }
+.answer-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.answer-card-head h2 { font-size: 18px; }
+.question-tag { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 6px; background: var(--color-chip); color: var(--color-text-muted); font-size: 12px; font-weight: 500; }
+.answer-fields { display: flex; flex-direction: column; gap: 10px; }
+.answer-fields label { display: flex; align-items: center; gap: 10px; }
+.answer-fields label > span { width: 36px; flex: none; text-align: right; color: var(--color-text-muted); }
+.answer-meta { color: var(--color-text-muted); font-size: 13px; }
 
 /* ---------- 匯入卡（§4.3、設計稿 E3、T2、E4） ---------- */
 .import-card { display: flex; flex-direction: column; gap: 16px; }

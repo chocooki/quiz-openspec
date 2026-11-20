@@ -92,7 +92,7 @@ describe('TeacherDashboard', () => {
     expect(screen.getByTestId('team-row-3').textContent).toContain('尚無組員');
     expect(screen.getByText('請先匯入 Guided Notes')).toBeTruthy();
     expect(screen.getByText('第 1 輪 · 公平模式（視窗 3 秒）')).toBeTruthy();
-    expect(screen.queryByTestId('btn-start')).toBeNull();
+    expect((screen.getByTestId('btn-start') as HTMLButtonElement).disabled).toBe(true);
     expect(socket.connectTeacher).toHaveBeenCalledWith('tok_teacher', 'ses_1', expect.any(Function), expect.any(Function));
   });
 

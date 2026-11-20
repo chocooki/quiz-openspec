@@ -6,6 +6,7 @@ import { createRepo } from './db/repo.js';
 import { systemClock } from './ports/clock.js';
 import { cryptoIdGen } from './ports/ids.js';
 import { timerScheduler } from './ports/scheduler.js';
+import { recoverSession } from './boot/recover.js';
 
 // src/index.ts 與 dist/index.js 都在 server/ 下一層，因此 ../../ 即為 repo 根目錄
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -33,7 +34,7 @@ try {
 const { sheets, devSheets } = createSheetsGateway(config);
 
 const repo = createRepo(openDb(config.dbPath));
-const { httpServer } = createApp({
+const { httpServer, service } = createApp({
   repo,
   clock: systemClock,
   scheduler: timerScheduler(systemClock),
@@ -44,6 +45,7 @@ const { httpServer } = createApp({
   clientDir,
 });
 
+recoverSession(service);
 httpServer.listen(config.port, () => {
   console.log(`課堂搶答 server 已啟動：http://localhost:${config.port}（SHEETS_MODE=${config.sheetsMode}）`);
 });

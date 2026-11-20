@@ -5,7 +5,7 @@ import type { AuthService } from '../services/authService.js';
 import type { SessionService } from '../services/sessionService.js';
 import { requireTeacher } from './auth.js';
 
-// TECH_SPEC §8.1（001 範圍：login、sessions、sessions/current、sessions/:id、settings；002：import）
+// TECH_SPEC §8.1
 const loginBody = z.object({ password: z.string() });
 const importBody = z.object({ spreadsheet: z.string() });
 const settingsBody = z.object({
@@ -51,6 +51,18 @@ export function teacherRoutes(auth: AuthService, service: SessionService): Route
     } catch (err) {
       next(err);
     }
+  });
+
+  router.post('/sessions/:id/start', (req, res) => {
+    res.json(service.start(req.params.id));
+  });
+
+  router.post('/sessions/:id/end', (req, res) => {
+    res.json(service.end(req.params.id));
+  });
+
+  router.post('/sessions/:id/reset', (req, res) => {
+    res.json(service.reset(req.params.id));
   });
 
   return router;

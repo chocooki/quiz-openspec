@@ -6,7 +6,7 @@ NCU SE6005 2026 軟體工程期末專題。老師匯入 Google Sheets 學習單�
 
 ## 功能清單
 
-目前完成 **001-session-and-join**、**002-guided-notes-import**（TECH_SPEC §14.1 第 1、2 列）。
+目前完成 **001-session-and-join**、**002-guided-notes-import**、**003-live-quiz**（TECH_SPEC §14.1 第 1～3 列）。
 
 001 活動與加入：
 
@@ -27,7 +27,16 @@ NCU SE6005 2026 軟體工程期末專題。老師匯入 Google Sheets 學習單�
 - [x] 等待開始階段可重新匯入（舊題目與草稿一併清除）；匯入失敗時階段與既有題目不變；找不到表頭時顯示格式說明
 - [x] 匯入後學生頁顯示「等待老師開始／共 n 題，開始後才能作答」
 
-尚未完成（後續 change）：搶答／公平判定／撤回（003）、結果／判錯／寫回／CSV（004）。
+003 即時搶答：
+
+- [x] 老師控制開始、結束與重設，並依活動階段鎖定操作
+- [x] 同組成員共編草稿，草稿只同步給同組
+- [x] 學生送出完整答案，伺服器以純速度或公平視窗判定順位與得主
+- [x] 學生可在十秒期限內撤回並重新送出
+- [x] 老師端即時查看各題各組送出狀態、順位、得主與公平視窗
+- [x] 服務重啟與學生重新整理後恢復最新搶答狀態
+
+尚未完成（後續 change）：結果／判錯／寫回／CSV（004）。
 
 ## Guided Notes 格式（PRD §9）
 
@@ -147,6 +156,7 @@ npm start
 | `npm run test:coverage` | 同上並檢查覆蓋率門檻（TEST_SPEC §2.3），報告在 `coverage/` |
 | `npm run test:e2e` | 以 `SHEETS_MODE=fake`、`DB_PATH=:memory:`、port 3100 自動建置並啟動 server，再執行 Playwright；截圖存在 `e2e/artifacts/<ID>.png` |
 | `npm run test:e2e -- -g "E2E-03"` | 只執行指定的 E2E 案例 |
+| `npm run test:e2e -- -g "E2E-0[4-9]|E2E-1[01]"` | 執行 003 即時搶答 E2E-04～E2E-11，並保留對應截圖 |
 | `npm run lint` | ESLint ＋ 四個 workspace 的 `tsc --noEmit` |
 
 ```bash

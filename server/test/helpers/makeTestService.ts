@@ -10,10 +10,12 @@ import { RecordingBroadcaster } from './recordingBroadcaster.js';
 import { SeqIdGen } from './seqIdGen.js';
 
 // TEST_SPEC §3：預設 snapshots = { 'fixture-template-a': A, 'fixture-template-b': B }。
-export function makeTestService(opts?: { snapshots?: Record<string, SheetSnapshot>; roomCodes?: string[] }): {
+export type ReturnTypeOfMakeTestService = {
   service: SessionService; repo: Repo; clock: FakeClock; scheduler: ManualScheduler;
   ids: SeqIdGen; gateway: InMemorySheetsGateway; broadcaster: RecordingBroadcaster;
-} {
+};
+
+export function makeTestService(opts?: { snapshots?: Record<string, SheetSnapshot>; roomCodes?: string[] }): ReturnTypeOfMakeTestService {
   const repo = createRepo(openDb(':memory:'));
   const clock = new FakeClock();
   const scheduler = new ManualScheduler(clock);
