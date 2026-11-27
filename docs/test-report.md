@@ -1,128 +1,115 @@
-# 測試報告 2026-11-17 5b1d55d（工作目錄含 002-guided-notes-import 未提交的實作）
+# 測試報告 2026-11-27 3a678da
 
-範圍：OpenSpec change **002-guided-notes-import**（TECH_SPEC §14.1 第 2 列），並回歸 001-session-and-join。環境：Windows 11、Node.js 22.14.0、npm 10.9.2、Vitest 2.1.9、Playwright 1.65.1（Microsoft Edge，`channel: 'msedge'`）。
+執行範圍：全專案 unit、integration、coverage、lint 與 E2E。環境：Node.js v24.22.0、npm 11.19.1、Vitest 2.1.9；E2E 使用 Playwright 的 Microsoft Edge `msedge` channel。
 
 ## 摘要
 
 | 層級 | 案例數 | 通過 | 失敗 | 略過 |
-|---|---|---|---|---|
-| UT | 203 | 203 | 0 | 0 |
-| IT | 10 | 10 | 0 | 0 |
-| E2E | 4 | 4 | 0 | 0 |
-| MA | 3（MA-01、MA-02、MA-09） | — | — | 待人工驗收 |
+|---|---:|---:|---:|---:|
+| UT | 279 | 279 | 0 | 0 |
+| IT | 24 | 24 | 0 | 0 |
+| E2E | 18 | 18 | 0 | 0 |
+| MA | 9 | 3 | 0 | 0 |
 
-- `npm test`：28 個測試檔、213 個測試全部通過（shared 15、server 151〔UT 141＋IT 10〕、client 47）。
-- UT 數量說明：UT-PHASE-01 以 `it.each` 產生 52 個案例；部分 ID 另有補充測試（名稱同樣以 ID 開頭）。
-- `npm run lint`：ESLint 0 錯誤；`tsc --noEmit` shared／server／client／e2e 皆 0 錯誤。
-- E2E：`npm run test:e2e -- -g "E2E-01"`、`-g "E2E-02"`、`-g "E2E-03"`、`-g "E2E-18"` 各自單獨執行皆 1／1 通過；`-g "E2E-01|E2E-02"` 2／2 通過；`npm run test:e2e` 4／4 通過。E2E-01 斷言點擊 `import-submit` 到「匯入 API 回 200、`import-summary` 出現且按鈕恢復為「匯入」」< 2000 ms（verify 時改為等待匯入請求的回應，避免畫面已有舊摘要時提前結束量測；修改後重跑 4／4 通過）。截圖 `e2e/artifacts/E2E-01.png`、`E2E-02.png`、`E2E-03.png`、`E2E-18.png`。
-- 002 起所有 E2E spec 以 `beforeEach` 呼叫 `POST /api/dev/fake-sheets/fixture-template-a/reset`（斷言 204）。
-- 全部測試檔中 `skip`／`only`／`fixme`／`todo` 數量為 0。
+MA 的 6 項未執行不計為「略過」：MA-03～MA-08 仍待人工驗收。MA-01、MA-02、MA-09 的通過狀態依 [manual-test.md](./manual-test.md) 既有紀錄；該紀錄註明 MA-01、MA-02、MA-09 的截圖仍待補。
 
-002 必須通過的測試 ID（全部通過）：UT-A1-01～07、UT-PARSE-01～22、UT-GW-01、UT-GW-03、UT-GW-04、UT-SVC-IMPORT-01～06、UT-PROJ-01、UT-UI-IMPORT-01～04、E2E-01、E2E-02。另有無測試 ID 的整合測試 `server/test/integration/import.it.test.ts`（匯入 API 200／422、老師 Socket 收到 READY、devRoutes 200／204／404）。
-
-001 的測試 ID 全部仍通過：UT-VAL-01～13、UT-ERR-01～02、UT-PHASE-01～03、UT-REPO-01、UT-REPO-07、UT-AUTH-01～04、UT-SVC-CREATE-01～07、UT-SVC-JOIN-01～10、UT-PROJ-10、UT-BC-01～03、UT-UI-STORE-01～03、UT-UI-MSG-01、UT-UI-PHASE-01、UT-UI-LOGIN-01～02、UT-UI-SET-01～02、UT-UI-JOIN-01～06、UT-UI-DASH-01～03、UT-UI-PLAY-01～02、IT-AUTH-01～03、IT-ONLINE-01、E2E-03、E2E-18。
+- `npm test`：39 個 test files、303 個 tests 全部通過（UT 279、IT 24）；Vitest 執行時間 1.94 秒。
+- `npm run test:coverage`：39 個 test files、303 個 tests 全部通過，所有設定門檻達標；Vitest 執行時間 2.11 秒。
+- `npm run lint`：ESLint 與 shared、server、client、e2e 四個 workspace 的 `tsc --noEmit` 全部通過；指令沒有輸出執行時間。
+- `npm run test:e2e`：18／18 通過，0 失敗；Playwright 執行時間 51.5 秒。
+- 測試檔未找到 `.skip`、`.only`、`.todo` 或 `test.fixme`。
 
 ## 覆蓋率
 
-`npm run test:coverage`（v8），未達門檻即失敗；本次 exit code 0。
+`npm run test:coverage` 使用 v8；以下為本次實際輸出的 Lines／Branches。門檻依 `vitest.config.ts` 的 `coverage.thresholds`。
 
 | 範圍 | Lines | Branches | 門檻 | 結果 |
-|---|---|---|---|---|
-| `server/src/domain/**` | 100% | 100% | ≥ 95% ／ ≥ 90% | 通過 |
+|---|---:|---:|---|---|
+| 全專案 | 88.56% | 88.81% | ≥ 80% ／ ≥ 75% | 通過 |
+| `server/src/domain/**` | 100% | 93.75% | ≥ 95% ／ ≥ 90% | 通過 |
 | `server/src/sheets/parser.ts` | 100% | 100% | ≥ 95% ／ ≥ 90% | 通過 |
-| `server/src/sheets/exporter.ts`、`server/src/export/**` | — | — | ≥ 95% ／ ≥ 90% | 尚無檔案（004 範圍） |
-| `server/src/services/**`（sessionService／authService） | 100% ／ 100% | 100% ／ 91.66% | ≥ 90% ／ ≥ 85% | 通過 |
+| `server/src/sheets/exporter.ts` | 100% | 90.90% | ≥ 95% ／ ≥ 90% | 通過 |
+| `server/src/export/**`（`csv.ts`） | 100% | 100% | ≥ 95% ／ ≥ 90% | 通過 |
+| `server/src/services/**` | 99.42% | 94.02% | ≥ 90% ／ ≥ 85% | 通過 |
 | `shared/src/**` | 94.64% | 89.65% | ≥ 90% ／ ≥ 85% | 通過 |
-| 全專案 | 89.42% | 89.69% | ≥ 80% ／ ≥ 75% | 通過 |
 
-其他 002 檔案：`a1.ts` 100%／100%、`fakeGateway.ts` 100%／93.75%、`googleGateway.ts` 100%／83.67%、`repo.ts` 99.19%／95.16%。`server/src/config.ts` 沒有單元測試（0%，001 起即如此），由啟動與 E2E 間接驗證。
+### 覆蓋率排除清單與原因
 
-覆蓋率排除清單（`vitest.config.ts` 的 `coverage.exclude`，README 同步列出）：
+`vitest.config.ts` 設定 `include` 為 `shared/src/**`、`server/src/**`、`client/src/**`，`coverage.exclude` 明確排除：
 
-- `server/src/index.ts`
-- `client/src/main.tsx`
-- `**/test/**`
-- `**/*.d.ts`
-- `server/src/config.ts` 中 `createSheetsGateway` 建立 Google client（GoogleAuth）的分支：以 `/* v8 ignore start/stop */` 標註（TEST_SPEC §2.3 允許排除；改由 MA-01、MA-02 人工驗收）
+| 排除項目 | 原因 |
+|---|---|
+| `server/src/index.ts` | 啟動程式，負責讀取設定、組裝依賴與啟動 listener；依 README 不計入覆蓋率。 |
+| `client/src/main.tsx` | React 掛載進入點；依 README 不計入覆蓋率。 |
+| `**/test/**` | 測試檔與測試替身本身不屬產品程式覆蓋率。 |
+| `**/*.d.ts` | TypeScript 宣告檔不含需執行的程式邏輯。 |
 
-## 追溯矩陣結果（§10，本 change 涵蓋的列）
+另依 README 與 `server/src/config.ts` 中 `/* v8 ignore start/stop */` 標記，`createSheetsGateway` 建立 Google client 的程式區段需真實服務帳號金鑰，故由 v8 忽略標記排除並列入 MA-01、MA-02 人工驗收。**這個區段不是 `coverage.exclude` 的 glob 項目**。README 亦提到 Google gateway 的實際網路呼叫可排除，但目前 `vitest.config.ts` 沒有排除 `googleGateway.ts`；本次該檔仍納入計算，實際為 Lines 100%、Branches 84%。
 
-| 需求 | 002 的 UT | IT／E2E | 結果 |
-|---|---|---|---|
-| FR-01 匯入、辨識題號 | UT-A1-05～07、UT-PARSE-01～22、UT-SVC-IMPORT-01～06、UT-UI-IMPORT-01～04 | import.it（無 ID）、E2E-01、E2E-02（IT-FLOW-01 屬 003） | 通過（MA-02、MA-09 待人工驗收） |
-| FR-02 只以題號表示 | UT-PROJ-01、UT-PARSE-01（結果不含題目文字） | E2E-01 | 通過 |
-| FR-06 作答格定位（位置與原始值） | UT-A1-01～04、UT-PARSE-05、16、17 | —（寫回屬 004） | 通過 |
-| E1 題組辨識 | UT-PARSE-01、12～15、20 | E2E-01 | 通過 |
-| Google 模式讀取 | UT-GW-01、UT-GW-03 | — | 通過（MA-01、MA-02 待人工驗收） |
-| fake 模式 | UT-GW-04 | import.it（devRoutes）、E2E-01、E2E-02 | 通過 |
+## 追溯矩陣結果（§10 每列 通過/失敗）
 
-以下為 001 涵蓋的列（回歸仍通過）：
+自動化案例均依本次測試輸出判定；MA 狀態依 [manual-test.md](./manual-test.md) 記錄。`—` 表示 TEST_SPEC §10 該欄未列案例。
 
-| 需求 | 本 change 的 UT | IT／E2E | 結果 |
-|---|---|---|---|
-| FR-03 開始／結束（階段允許表） | UT-PHASE-01～03 | —（IT-SYNC-01 屬 003） | 通過 |
-| FR-04 老師即時狀態（上線狀態、推播） | UT-PROJ-10、UT-BC-01 | IT-ONLINE-01、E2E-03 | 通過 |
-| FR-10 結束前看不到他組 | UT-BC-03 | IT-ONLINE-01（加做本組快照斷言） | 通過 |
-| FR-12 階段同步 | UT-BC-01、UT-UI-PHASE-01 | —（屬 003） | 通過 |
-| E7 斷線重連 | UT-SVC-JOIN-08、UT-UI-STORE-01～03、UT-UI-PLAY-01～02、UT-UI-JOIN-05～06 | IT-ONLINE-01、E2E-18 | 通過 |
-| 身分（房間碼＋組別＋暱稱） | UT-VAL-01～06、12～13、UT-SVC-JOIN-01～07、09～10、UT-AUTH-01～04、UT-UI-JOIN-01～04 | IT-AUTH-01～03、E2E-03 | 通過 |
-| 老師管理頁（登出、單一活動） | UT-UI-DASH-01～03 | — | 通過 |
-| 錯誤處理 | UT-ERR-01～02、UT-UI-MSG-01 | —（IT-VAL-01 屬 003） | 通過 |
-| E1 題組（答案驗證） | UT-VAL-10 | —（屬 002／003） | 通過 |
-| E3 公平機制（設定表單） | UT-UI-SET-01 | —（屬 003） | 通過 |
+| 需求 | Unit test | Integration | E2E／手動 | 結果 |
+|---|---|---|---|---|
+| FR-01 匯入、辨識題號 | UT-A1-05～07、UT-PARSE-01～22、UT-SVC-IMPORT-01～06、UT-UI-IMPORT-01～04 | IT-FLOW-01 | E2E-01、E2E-02、MA-02、MA-09 | 自動化通過；MA-02、MA-09 記錄通過 |
+| FR-02 只以題號表示 | UT-PROJ-01、UT-PARSE-01 | IT-FLOW-01 | E2E-01 | 通過 |
+| FR-03 開始／結束 | UT-PHASE-01～03、UT-SVC-PHASE-01～05、UT-UI-CTRL-01 | IT-SYNC-01 | E2E-05、E2E-12、E2E-17 | 通過 |
+| FR-04 老師即時狀態 | UT-PROJ-02、03、10、UT-UI-GRID-01～02、UT-BC-01 | IT-RT-01、IT-PERF-01 | E2E-07 | 通過 |
+| FR-05 老師看結果 | UT-RANK-01～09、UT-PROJ-08、UT-UI-RES-01 | IT-FLOW-01 | E2E-12 | 通過 |
+| FR-06 寫回原檔 | UT-EXP-01～04、UT-GW-01～05、UT-SVC-EXPORT-01～03、06、UT-UI-EXP-01 | IT-FLOW-01 | E2E-14、E2E-15、MA-03、MA-04 | 自動化通過；MA-03、MA-04 待驗收 |
+| FR-07 開始後才能作答 | UT-PHASE-01、UT-SVC-SUB-01、UT-SVC-DRAFT-02、UT-UI-CARD-01 | IT-PHASE-01 | E2E-04 | 通過 |
+| FR-08 以組為單位 | UT-SVC-SUB-04、UT-SVC-DRAFT-01～06、UT-REPO-03～04 | IT-CONC-01 | E2E-06 | 通過 |
+| FR-09 學生看結果 | UT-PROJ-06、UT-UI-PLAY-03 | IT-VIS-02 | E2E-12 | 通過 |
+| FR-10 結束前看不到他組 | UT-PROJ-04、05、UT-BC-03、UT-SVC-DRAFT-01 | IT-VIS-01 | E2E-06、E2E-07 | 通過 |
+| FR-11 最快者得分 | UT-RANK-01～04、UT-SVC-SUB-02、03、08、09 | IT-CONC-01 | E2E-07 | 通過 |
+| FR-12 階段同步 | UT-SVC-PHASE-02、UT-BC-01、UT-UI-PHASE-01 | IT-SYNC-01、IT-RECON-02 | E2E-05 | 通過 |
+| E1 題組 | UT-PARSE-01、05、12～15、UT-VAL-10、UT-SVC-SUB-06、UT-UI-CARD-02 | IT-FLOW-01 | E2E-08 | 通過 |
+| E2 CSV | UT-CSV-01～07、UT-PROJ-09、UT-SVC-EXPORT-04～05 | IT-CSV-01 | E2E-16 | 通過 |
+| E3 公平機制 | UT-SETTLE-01～06、UT-SVC-FAIR-01～10、UT-SVC-PHASE-03、UT-UI-SET-01 | IT-RESTART-01 | E2E-11 | 通過 |
+| E4 撤回 | UT-SVC-WD-01～06、UT-PROJ-07、UT-RANK-04、UT-UI-CARD-04～05 | IT-FLOW-01 | E2E-09 | 通過 |
+| E5 人工判錯 | UT-SVC-REJ-01～06、UT-RANK-05、09、UT-UI-RES-02、UT-UI-CARD-06 | IT-FLOW-01 | E2E-13 | 通過 |
+| E7 斷線重連 | UT-SVC-JOIN-08、UT-SVC-RECOVER-01～03、UT-UI-STORE-01～03、UT-UI-PLAY-01～02、UT-UI-JOIN-05～06 | IT-RECON-01～02、IT-ONLINE-01、IT-RESTART-01 | E2E-10、E2E-18 | 通過 |
+| 身分（房間碼＋組別＋暱稱） | UT-VAL-01～06、12～13、UT-SVC-JOIN-01～07、09～10、UT-AUTH-01～04、UT-UI-JOIN-01～04 | IT-AUTH-01～03 | E2E-03 | 通過 |
+| 老師管理頁（PRD §5.1 步驟 1–2：登出、單一活動） | UT-UI-DASH-01～03 | — | — | UT 通過；未達 §8.1(3) 的 IT/E2E 要求 |
+| 錯誤處理 | UT-ERR-01～02、UT-UI-MSG-01 | IT-VAL-01 | MA-05 | 自動化通過；MA-05 待驗收 |
 
 ## 缺陷（DEF-*）
 
-無。
+本次自動化測試未發現測試失敗；未新增 DEF-* 紀錄。
 
 ## 待釐清（Q-*）
 
-以下為 design.md Open Questions，皆已由使用者確認：
+### Q-01 §8.1(3) 與 §10「老師管理頁」追溯列的驗收證據不一致
 
-### Q-1 E2E 前置的 fake-sheets reset 需要 002 才有的路由
-- 相關條文：TEST_SPEC §7、TECH_SPEC §8.4、§14.1
-- 採用的假設：001 的 E2E 不呼叫 `POST /api/dev/fake-sheets/fixture-template-a/reset`；002 實作 devRoutes 時加入共用 `beforeEach`。
-- 影響的測試：E2E-03、E2E-18
+- 相關條文：TEST_SPEC §8.1 第 3 點要求追溯矩陣「每列至少 1 個 UT 與 1 個 IT 或 E2E」；§10「老師管理頁」列只有 UT-UI-DASH-01～03，Integration 與 E2E 均為 `—`。
+- 採用的假設：不自行補列或改寫測試規格；依 §8.1(3) 嚴格判定此列尚未符合驗收條件。
+- 影響的測試：UT-UI-DASH-01～03；此列目前未列 IT／E2E 案例。
 
-### Q-2 IT-AUTH-01 呼叫的 `GET /api/teacher/sessions` 不存在
-- 相關條文：TEST_SPEC §6 IT-AUTH-01、TECH_SPEC §8.1
-- 採用的假設：`requireTeacher` 掛在 `/login` 之後、其他路由之前，未帶 token 時 GET 與 POST 都先回 401。
-- 影響的測試：IT-AUTH-01
+## 驗收結論：通過 / 不通過（列出未滿足的 §8.1 條件）
 
-### Q-3 控制列在 001 不放三顆按鈕
-- 相關條文：UI_SPEC §4.1、TECH_SPEC §14.1（ControlBar 屬 003）
-- 採用的假設：001 只顯示控制列文字，不產生 `btn-start`／`btn-end`／`btn-reset`。
-- 影響的測試：UT-UI-DASH-02（斷言 `btn-start` 不存在）
+**結論：不通過（尚未完成全部驗收）。** 自動化執行部分全數成功，但下列 §8.1 條件未滿足或未驗證：
 
-### Q-4 001 沒有 SheetsGateway 實作
-- 相關條文：TECH_SPEC §7.9、§14.1
-- 採用的假設：`index.ts` 注入 stub（一律 `SHEETS_ERROR`）；測試使用 `InMemorySheetsGateway`。
-- 影響的測試：無
+| §8.1 條件 | 核對結果 |
+|---|---|
+| 1. §5、§6、§7 案例實作並通過，且無 skip | 本次 `npm test` 303／303、`npm run test:e2e` 18／18 通過；未找到 skip／only／todo／fixme，已驗證通過。 |
+| 2. 覆蓋率達 §2.3 門檻 | 已驗證通過；全專案、domain、parser、exporter、export/csv、services、shared 均達門檻。 |
+| 3. §10 每列至少 1 個 UT 與 1 個 IT 或 E2E，且全部通過 | 未通過：§10「老師管理頁」列的 Integration 與 E2E 為 `—`，與條件要求不符；詳見 Q-01。 |
+| 4. 無未解決的 S1、S2 缺陷 | 本次自動化執行未發現失敗或 S1／S2 缺陷；這不代表已完成獨立人工缺陷盤點。 |
+| 5. §8.2 手動驗收全部勾選並附截圖 | 未通過：MA-03～MA-08 尚未勾選；MA-01、MA-02、MA-09 紀錄為通過但截圖仍待補。 |
+| 6. `npm run lint` 無錯誤 | 已驗證通過：ESLint 與四個 workspace 的 TypeScript 檢查成功。 |
+| 7. 乾淨 clone 依 README 執行 `npm install && npm test && npm run test:e2e` 一次成功 | 未驗證：本次非乾淨 clone；未執行 `npm install`。`npm test` 與 `npm run test:e2e` 已各自成功。 |
 
-### Q-5 Windows PowerShell 吞掉 `npm run test:e2e -- -g` 的 `--`（實作時發現）
-- 相關條文：AGENTS.md §5 指令契約、TEST_SPEC §7
-- 現象：Windows PowerShell 5.1 透過 `npm.ps1` 執行時會移除 `--`，`-g` 被 npm 當成 global 參數，webServer 的 `npm run build` 失敗（`Workspaces not supported for global packages`）。cmd.exe、Git Bash、macOS／Linux 正常。
-- 採用的做法：npm scripts 不變；README 註明 PowerShell 改用 `npm.cmd run test:e2e -- -g "E2E-03"` 或 `npm run test:e2e '--' -g "E2E-03"`（兩者皆已實測可用）。
-- 影響的測試：E2E-03、E2E-18 的單獨執行方式
+MA-01～MA-09 逐項狀態（依 [manual-test.md](./manual-test.md)）：
 
-### Q-6 Vitest 2 無法載入 `node:sqlite`（design Risks 第 1 點）
-- 現象：vite-node 會去掉 `node:` 前綴後當成一般套件解析而失敗。
-- 採用的做法：只在 `vitest.workspace.ts` 的 server 專案加一個 resolve 外掛，把 `node:sqlite` 導向 `server/test/helpers/nodeSqliteShim.ts`（以 `createRequire` 由 Node 原生載入）；產品程式不變。
-
-### Q-7 fixture snapshot 檔名偏離 TECH_SPEC §2 與 TEST_SPEC §4（002，使用者已確認）
-- 相關條文：TECH_SPEC §2（第 85–86 行）、TEST_SPEC §4（第 150、152 行）寫為 `template-a.snapshot.json`；TECH_SPEC §7.4 規定 fakeGateway 讀 `${FAKE_SHEETS_DIR}/${id}.snapshot.json`，而範例 id 為 `fixture-template-a`（PRD §10、TEST_SPEC §3 makeTestService、UT-GW-04、§7 E2E、MA-09）。
-- 採用的做法（002 design Open Question 1，A 案）：snapshot 檔為 `fixtures/sheets/fixture-template-a.snapshot.json`、`fixture-template-b.snapshot.json`；fakeGateway 完全依 §7.4，不做前綴轉換；xlsx 與 `*.expected.json` 維持 `template-*` 原名；`loadSnapshot('template-a'|'template-b')` 簽名不變，內部讀 `fixture-template-*.snapshot.json`。
-- 理由：§7.4 是行為規格、id 是對外契約；只偏離檔名描述，兩種做法測試皆可通過。
-- 影響的測試：UT-GW-04、E2E-01、E2E-02
-
-### Q-8 `import-warning-{i}` 的編號起點（002，使用者已確認）
-- 相關條文：TECH_SPEC §10.4、UI_SPEC §4.3 只寫 `import-warning-{i}`「依序列出」，未規定 `{i}` 從 0 或 1 開始。
-- 採用的做法（002 design Open Question 10）：從 0 開始，即 `ImportSummary.warnings` 的陣列索引（第一個警告為 `import-warning-0`）。
-- 理由：沿用 JavaScript 陣列索引慣例；`{i}` 不是組序或題號這類業務編號。
-- 影響的測試：無 TEST_SPEC 案例依賴此編號；補充測試 `UT-UI-IMPORT-02 補充：依序列出警告` 以 `import-warning-0`、`import-warning-1` 斷言。
-
-## 驗收結論：自動化部分通過（002 範圍）；手動驗收待完成
-
-002 範圍內可自動化的條件皆滿足：本 change 列出的 UT／E2E 全部實作且通過、001 回歸通過、無 skip、覆蓋率達門檻、`npm run lint` 無錯誤。尚未完成：§8.2 手動驗收 MA-09（fake 模式依 README 匯入，截圖 `MA-09.png`）、MA-01、MA-02（需使用者以自己的 Google 帳號操作），完成後記錄於 `docs/manual-test.md`。
-
-（001 的驗收結論：通過。Q-1 已於 002 處理——所有 E2E spec 的 `beforeEach` 已呼叫 fake-sheets reset；Q-4 的 stub 已由 `createSheetsGateway` 取代。）
+| ID | 項目 | 狀態 |
+|---|---|---|
+| MA-01 | Google 設定 | ☑ 紀錄通過；截圖待補 |
+| MA-02 | 真實匯入 | ☑ 紀錄通過；截圖待補 |
+| MA-03 | 真實寫回 | ☐ 待人工驗收 |
+| MA-04 | 真實還原 | ☐ 待人工驗收 |
+| MA-05 | 權限錯誤 | ☐ 待人工驗收 |
+| MA-06 | 多分頁 Demo | ☐ 待人工驗收 |
+| MA-07 | 秘密資訊 | ☐ 待人工驗收 |
+| MA-08 | 文件一致性 | ☐ 待人工驗收 |
+| MA-09 | 範例 ID 說明 | ☑ 紀錄通過；截圖待補 |
