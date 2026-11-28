@@ -137,7 +137,12 @@ test.describe('即時搶答', () => {
     await expect(student.page.getByTestId('btn-withdraw-3')).toBeVisible();
     await student.page.getByTestId('btn-withdraw-3').click();
     await expect(student.page.getByTestId('answer-input-3-1')).toBeEnabled();
+    await expect(teacher.getByTestId('status-cell-3-1')).toContainText('已撤回');
+    await student.page.getByTestId('answer-input-3-1').fill('');
+    await expect(student.page.getByTestId('answer-input-3-1')).toHaveValue('');
+    await student.page.getByTestId('answer-input-3-1').fill('修改後');
     await student.page.getByTestId('btn-submit-3').click();
+    await expect(teacher.getByTestId('status-cell-3-1')).toContainText('修改後');
     await student.context.close();
   });
 
