@@ -1,0 +1,19 @@
+@startuml speed
+participant "第1組" as A
+participant "第2組" as B
+participant Server as SV
+participant 老師 as T
+T -> SV : POST start
+SV --> A : team:state (RUNNING)
+SV --> B : team:state (RUNNING)
+SV --> T : teacher:state (RUNNING)
+A -> SV : POST submissions {q1, answers}  (t=100)
+SV -> SV : orderKey=1, q1.state=settled
+SV --> A : 201 {serverTime, withdrawableUntil}
+SV --> T : teacher:state（第1組 ★得主）
+SV --> A : team:state（第1題 已送出）
+SV --> B : team:state（不含第1組任何資訊）
+B -> SV : POST submissions {q1, answers}  (t=180)
+SV -> SV : orderKey=2
+SV --> T : teacher:state（第2組 #2）
+@enduml

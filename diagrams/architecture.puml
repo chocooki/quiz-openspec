@@ -1,0 +1,35 @@
+@startuml architecture
+skinparam componentStyle rectangle
+actor 老師 as T
+actor 學生 as S
+package "client (React + Vite)" {
+  [TeacherDashboard] as TD
+  [Join / Play] as PL
+  [api.ts / socket.ts] as API
+}
+package "server (Node + Express + Socket.IO)" {
+  [HTTP routes] as HTTP
+  [Socket gateway] as WS
+  [SessionService] as SVC
+  [domain\n(ranking / settlement / phase / projections)] as DOM
+  [sheets\n(parser / exporter / a1)] as SH
+  [Broadcaster] as BC
+  database "SQLite" as DB
+}
+cloud "Google Sheets API" as G
+[FakeSheetsGateway\n(fixtures)] as FAKE
+T --> TD
+S --> PL
+TD --> API
+PL --> API
+API --> HTTP : REST 指令
+API <-- WS : 狀態推播
+HTTP --> SVC
+SVC --> DOM
+SVC --> SH
+SVC --> DB
+SVC --> BC
+BC --> WS
+SH --> G : SHEETS_MODE=google
+SH --> FAKE : SHEETS_MODE=fake
+@enduml

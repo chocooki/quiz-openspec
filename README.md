@@ -201,16 +201,16 @@ docs/     PRD、TECH_SPEC、TEST_SPEC、UI_SPEC、設計稿
 
 ## 設計圖
 
-預留於 `diagrams/` 的六張 PlantUML 圖（目前尚未建立）：
+以下 PlantUML 原始碼圖依 TECH_SPEC 對應功能整理：
 
 | 圖檔 | 用途 |
 | --- | --- |
-| `diagrams/architecture.puml` | 系統元件、老師與學生端的互動，以及即時資料隔離與同步 |
-| `diagrams/phase.puml` | 活動階段狀態轉換，以及開始、結束與作答階段限制 |
-| `diagrams/join.puml` | 學生加入活動、身分恢復與重新連線流程 |
-| `diagrams/speed.puml` | 純速度模式的送出、順位判定與得主流程 |
-| `diagrams/fair.puml` | 公平模式的判定視窗與得主判定流程 |
-| `diagrams/export.puml` | 結果檢視、試算表寫回／還原與 CSV 匯出 |
+| `diagrams/architecture.puml` | 系統元件、老師與學生端互動、REST 與 Socket 狀態同步，以及 Sheets gateway |
+| `diagrams/phase.puml` | SETUP、READY、RUNNING、ENDED 階段轉移與各操作限制 |
+| `diagrams/join.puml` | 學生加入活動、token 身分恢復、無效身分處理與回到活動流程 |
+| `diagrams/speed.puml` | 純速度模式送出、順位先後與得主推播 |
+| `diagrams/fair.puml` | 公平模式判定視窗、依組別分數排序及順位結算 |
+| `diagrams/export.puml` | 活動結束、結果推播、寫回試算表及 CSV 匯出 |
 
 ## 開發流程
 

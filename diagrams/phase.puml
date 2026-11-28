@@ -1,0 +1,9 @@
+@startuml phase
+[*] --> SETUP : createSession
+SETUP --> READY : importSheet 成功
+READY --> READY : importSheet（重新匯入）/ updateSettings
+SETUP --> SETUP : updateSettings
+READY --> RUNNING : start（題數≥1）
+RUNNING --> ENDED : end（先結算所有視窗）
+ENDED --> READY : reset（清除送出與草稿，round+1）
+@enduml
