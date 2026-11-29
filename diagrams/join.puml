@@ -1,0 +1,34 @@
+@startuml join
+actor 學生 as S
+participant "Play/Join 頁" as C
+participant Server as SV
+S -> C : 開啟 /play
+alt localStorage 有 quiz.member
+  C -> SV : GET /api/play/state (Bearer token)
+  alt 200
+    SV --> C : TeamView + me
+    C -> SV : socket connect {token}
+    SV --> C : team:state
+  else 401
+    C -> C : clearMember()；導向 /join?room=原房間碼
+  end
+else 無 token
+  C -> C : 導向 /join
+end
+S -> C : 開啟 /join
+alt localStorage 有 quiz.member
+  C -> SV : GET /api/play/state (Bearer token)
+  alt 200
+    C -> C : 導向 /play（不允許重複加入）
+  else 401
+    C -> C : clearMember()；預填原房間碼
+  end
+end
+S -> C : 輸入房間碼
+C -> SV : GET /api/public/sessions/:roomCode
+SV --> C : PublicSessionInfo（組別與人數）
+S -> C : 選組、填暱稱、加入
+C -> SV : POST /api/public/sessions/:roomCode/join
+SV --> C : { token, memberId, teamId }
+C -> C : saveMember()；導向 /play
+@enduml

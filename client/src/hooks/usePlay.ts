@@ -52,7 +52,8 @@ export function usePlay(): {
             setView((current) => {
               const drafts = { ...next.drafts };
               for (const [questionId, editedAt] of draftEditedAt.current) {
-                if (Date.now() - editedAt < 1000 && current?.drafts[questionId]) drafts[questionId] = current.drafts[questionId];
+                const localDraft = current?.drafts[questionId];
+                if (Date.now() - editedAt < 1000 && localDraft !== undefined) drafts[questionId] = localDraft;
               }
               return { ...next, drafts };
             }); // me 保留 REST 取得的值

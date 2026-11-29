@@ -20,7 +20,9 @@ export function AnswerCard({ question, phase, draft, submission, serverNow, onDr
     const timer = setInterval(() => setNow(Date.now() + offset.current), 250);
     return () => clearInterval(timer);
   }, [serverNow]);
-  const answers = submission?.answers ?? draft?.answers ?? question.subLabels.map(() => '');
+  const answers = submission?.status === 'withdrawn'
+    ? draft?.answers ?? submission.answers
+    : submission?.answers ?? draft?.answers ?? question.subLabels.map(() => '');
   const editable = phase === 'RUNNING' && (!submission || submission.status === 'withdrawn');
   const complete = answers.every((answer) => answer.trim().length > 0);
   const remaining = submission?.withdrawableUntil ? Math.max(0, Math.ceil((submission.withdrawableUntil - now) / 1000)) : 0;

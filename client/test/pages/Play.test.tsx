@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import * as api from '../../src/api';
 import { Play } from '../../src/pages/Play';
@@ -63,6 +63,35 @@ describe('Play 頁', () => {
     expect(screen.getByTestId('team-members').textContent).toBe('小明小華');
     expect(screen.getByTestId('phase-badge').textContent).toBe('等待開始');
     expect(screen.getByTestId('my-nickname').textContent).toBe('小明');
+  });
+
+  it('UT-UI-PLAY-02 本地空草稿在 1 秒內不被 team:state 覆蓋', async () => {
+    const now = 1_700_000_000_000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    storage.saveMember({ token: 'tok_m', roomCode: 'K7Q2MX', memberId: 'mem_1' });
+    const initial = makeTeamView();
+    initial.session.phase = 'RUNNING';
+    initial.questions = [{ id: 'q1', number: 1, isGroup: false, subCount: 1, subLabels: [''] }];
+    initial.drafts.q1 = { answers: ['原答案'], updatedBy: '小明', updatedAt: now };
+    initial.mySubmissions.q1 = {
+      id: 'sub1', answers: ['原答案'], submittedBy: '小明', serverTime: now,
+      status: 'withdrawn', withdrawableUntil: null,
+    };
+    vi.mocked(api.getPlayState).mockResolvedValue({ ...initial, me: { id: 'mem_1', nickname: '小明' } });
+    vi.mocked(socket.connectMember).mockReturnValue(vi.fn());
+    renderPlay();
+    const input = (await screen.findByTestId('answer-input-1-1')) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+
+    const next = makeTeamView();
+    next.session.phase = 'RUNNING';
+    next.questions = initial.questions;
+    next.drafts.q1 = { answers: ['伺服器舊草稿'], updatedBy: '小明', updatedAt: now };
+    next.mySubmissions.q1 = initial.mySubmissions.q1;
+    const onState = vi.mocked(socket.connectMember).mock.calls[0][1];
+    act(() => onState(next));
+    expect(input.value).toBe('');
   });
 
   it('UT-UI-PLAY-02 補充（002）：匯入後 READY 顯示「等待老師開始」與「共 4 題」', async () => {

@@ -1,0 +1,17 @@
+@startuml export
+actor 老師 as T
+participant Server as SV
+participant "SheetsGateway" as G
+T -> SV : POST end
+SV -> SV : 結算所有視窗 → phase=ENDED
+SV --> T : teacher:state（結果）
+SV --> SV : team:state 給各組（含 results）
+T -> SV : POST export
+SV -> SV : winners = 每題 winnerOf
+SV -> SV : buildExportWrites(slots, winners)
+SV -> G : writeCells(spreadsheetId, writes)
+G --> SV : ok
+SV --> T : { updatedCells, writes }
+T -> SV : GET export.csv
+SV --> T : CSV（UTF-8 BOM）
+@enduml

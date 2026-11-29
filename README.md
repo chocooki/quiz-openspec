@@ -1,8 +1,14 @@
 # Vibe Coding 課堂搶答系統（OpenSpec 組）
 
+Demo 影片：https://youtu.be/VNH7cHzkuSg?si=BfaVH2GFlZqQsaGj
+
 NCU SE6005 2026 軟體工程期末專題。老師匯入 Google Sheets 學習單（Guided Notes）→ 開放搶答 → 各組線上送出 → 伺服器判定得主 → 結束後寫回原學習單。系統只在本機（localhost）執行，以多個瀏覽器分頁模擬多組。
 
 需求與規格：`docs/PRD.md`、`docs/TECH_SPEC.md`、`docs/TEST_SPEC.md`、`docs/ui/UI_SPEC.md`；開發流程依 OpenSpec（`openspec/`）。
+
+## Demo 影片
+
+（待錄製上傳後補上 YouTube 連結）
 
 ## 功能清單
 
@@ -163,17 +169,9 @@ npm start
 | `npm run test:coverage` | 同上並檢查覆蓋率門檻（TEST_SPEC §2.3），報告在 `coverage/` |
 | `npm run test:e2e` | 以 `SHEETS_MODE=fake`、`DB_PATH=:memory:`、port 3100 自動建置並啟動 server，再執行 Playwright；截圖存在 `e2e/artifacts/<ID>.png` |
 | `npm run test:e2e -- -g "E2E-03"` | 只執行指定的 E2E 案例 |
-| `npm run test:e2e -- -g "E2E-0[4-9]|E2E-1[01]"` | 執行 003 即時搶答 E2E-04～E2E-11，並保留對應截圖 |
+| `npm run test:e2e -- -g "E2E-0[4-9]\|E2E-1[01]"` | 執行 003 即時搶答 E2E-04～E2E-11，並保留對應截圖 |
 | `npm run test:e2e -- -g "E2E-1[2-7]"` | 執行 004 結果、判錯、寫回、還原、CSV 與 reset E2E-12～E2E-17 |
 | `npm run lint` | ESLint ＋ 四個 workspace 的 `tsc --noEmit` |
-
-```bash
-npm test
-npm run test:coverage
-npm run test:e2e
-npm run test:e2e -- -g "E2E-03"
-npm run lint
-```
 
 > **Windows PowerShell 注意**：PowerShell 透過 `npm.ps1` 執行 npm 時會吞掉 `--`，導致 `-g` 被 npm 當成「global」參數（出現 `Workspaces not supported for global packages`）。在 PowerShell 請改用以下任一寫法（cmd.exe、Git Bash、macOS／Linux 不受影響）：
 >
@@ -202,3 +200,34 @@ e2e/      Playwright（Microsoft Edge）
 openspec/ OpenSpec 規格與 change
 docs/     PRD、TECH_SPEC、TEST_SPEC、UI_SPEC、設計稿
 ```
+
+## 設計圖
+
+以下 PlantUML 原始碼圖依 TECH_SPEC 對應功能整理：
+
+| 圖檔 | 用途 |
+| --- | --- |
+| `diagrams/architecture.puml` | 系統元件、老師與學生端互動、REST 與 Socket 狀態同步，以及 Sheets gateway |
+| `diagrams/phase.puml` | SETUP、READY、RUNNING、ENDED 階段轉移與各操作限制 |
+| `diagrams/join.puml` | 學生加入活動、token 身分恢復、無效身分處理與回到活動流程 |
+| `diagrams/speed.puml` | 純速度模式送出、順位先後與得主推播 |
+| `diagrams/fair.puml` | 公平模式判定視窗、依組別分數排序及順位結算 |
+| `diagrams/export.puml` | 活動結束、結果推播、寫回試算表及 CSV 匯出 |
+
+## 開發流程
+
+本專案以 OpenSpec 規格驅動開發，依序探索需求（explore）、提出變更（propose）、實作（apply）、驗證（verify）、同步主規格（sync）並封存（archive）。`openspec/specs/` 保存 14 個已完成能力的主規格；`openspec/changes/archive/` 保存 001～004 四個已封存 change 的提案、設計、任務與變更規格。
+
+`docs/` 內各文件用途如下：
+
+- `PRD.md`：產品需求、範圍、角色與業務規則。
+- `TECH_SPEC.md`：系統架構、技術契約與實作拆分；介面契約以此為準。
+- `TEST_SPEC.md`：測試案例、覆蓋率門檻、追溯矩陣與驗收條件。
+- `ui/UI_SPEC.md`：介面畫面、版面與樣式規範。
+- `manual-test.md`、`test-report.md`：手動驗收紀錄與測試結果報告。
+
+## 組員與分工
+
+- **組員 A（chocooki）**：環境與 repo 建立、OpenSpec 初始化、UI 規範、Change 001（活動與加入）、Change 002（學習單匯入）、交接文件 `HANDOFF.md`、手動驗收 MA-01～02。
+- **組員 B（kuroman666）**：Change 003（即時搶答）、Change 004（結果與匯出）、覆蓋率門檻與測試報告、README 最終整理、手動驗收 MA-03～05。
+- **共同負責**：跨平台回歸、MA-06～09、SpecKit 功能比對、Demo 影片與繳交表單。

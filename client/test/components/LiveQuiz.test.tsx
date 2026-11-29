@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import type { TeacherView, TeamView } from '@quiz/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { AnswerCard } from '../../src/components/AnswerCard';
@@ -16,6 +17,20 @@ function question(over: Partial<TeamView['questions'][number]> = {}): TeamView['
 function ClockProbe({ serverNow }: { serverNow?: number }) {
   const now = useServerClock(serverNow)();
   return <output data-testid="clock">{now}</output>;
+}
+
+function WithdrawnAnswerCardProbe({ onSubmit }: { onSubmit: () => void }) {
+  const [draft, setDraft] = useState<TeamView['drafts'][string]>();
+  return <AnswerCard
+    question={question()}
+    phase="RUNNING"
+    draft={draft}
+    submission={{ id: 'sub1', answers: ['A'], submittedBy: '小明', serverTime: 1_000, status: 'withdrawn', withdrawableUntil: null }}
+    serverNow={1_000}
+    onDraft={(answers) => setDraft({ answers, updatedBy: '小明', updatedAt: 1_000 })}
+    onSubmit={onSubmit}
+    onWithdraw={vi.fn()}
+  />;
 }
 
 function teacherView(over: Partial<TeacherView['session']> = {}): TeacherView {
@@ -103,5 +118,23 @@ describe('003 live quiz UI', () => {
     expect((screen.getByTestId('btn-submit-1') as HTMLButtonElement).disabled).toBe(false);
     act(() => screen.getByTestId('btn-submit-1').click());
     expect(onSubmit).toHaveBeenCalled();
+  });
+
+  it('UT-UI-CARD-05 withdrawn 可清空、修改並重新送出', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<WithdrawnAnswerCardProbe onSubmit={onSubmit} />);
+    const input = screen.getByTestId('answer-input-1-1') as HTMLInputElement;
+
+    expect(input.value).toBe('A');
+    await user.clear(input);
+    expect(input.value).toBe('');
+    expect((screen.getByTestId('btn-submit-1') as HTMLButtonElement).disabled).toBe(true);
+
+    await user.type(input, '修改後');
+    expect(input.value).toBe('修改後');
+    expect((screen.getByTestId('btn-submit-1') as HTMLButtonElement).disabled).toBe(false);
+    await user.click(screen.getByTestId('btn-submit-1'));
+    expect(onSubmit).toHaveBeenCalledOnce();
   });
 });

@@ -1,0 +1,15 @@
+@startuml fair
+participant "第1組(2分)" as A
+participant "第2組(0分)" as B
+participant Server as SV
+participant Scheduler as SC
+A -> SV : submit q3 (t=0)
+SV -> SV : q3.state=window, windowEndsAt=3000
+SV -> SC : schedule(window:q3, 3000)
+B -> SV : submit q3 (t=1000)
+SV -> SV : orderKey 仍為 null
+SC -> SV : settleWindow(q3) (t=3000)
+SV -> SV : 依分數排序：第2組(0) → 第1組(2)
+SV -> SV : orderKey: 第2組=1, 第1組=2；state=settled
+SV --> SV : publish（老師看到第2組 ★得主）
+@enduml
