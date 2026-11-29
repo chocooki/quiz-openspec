@@ -1,14 +1,12 @@
 # Vibe Coding 課堂搶答系統（OpenSpec 組）
 
-Demo 影片：https://youtu.be/VNH7cHzkuSg?si=BfaVH2GFlZqQsaGj
-
 NCU SE6005 2026 軟體工程期末專題。老師匯入 Google Sheets 學習單（Guided Notes）→ 開放搶答 → 各組線上送出 → 伺服器判定得主 → 結束後寫回原學習單。系統只在本機（localhost）執行，以多個瀏覽器分頁模擬多組。
 
 需求與規格：`docs/PRD.md`、`docs/TECH_SPEC.md`、`docs/TEST_SPEC.md`、`docs/ui/UI_SPEC.md`；開發流程依 OpenSpec（`openspec/`）。
 
 ## Demo 影片
 
-（待錄製上傳後補上 YouTube 連結）
+https://youtu.be/VNH7cHzkuSg?si=BfaVH2GFlZqQsaGj
 
 ## 功能清單
 
